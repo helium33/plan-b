@@ -12,7 +12,14 @@
  * Screen and opened from there (iOS 16.4 and later) — Safari in a tab has no
  * push at all, so the app says how to install instead of offering a switch
  * that cannot work.
+ *
+ * ── Whose device ───────────────────────────────────────────────────────────
+ * Signed in, the subscription is sent with the account's ID token, and the
+ * server records the device as that shop's (or that rep's): payment-due
+ * reminders are addressed that way. Signing in or out re-sends it, so a phone
+ * that changes hands stops getting the last account's reminders.
  */
+import i18next from 'i18next';
 
 export type PushStatus = 'unsupported' | 'needs-install' | 'blocked' | 'off' | 'on';
 
@@ -68,10 +75,20 @@ function sameKey(current: ArrayBuffer | null, wanted: Uint8Array): boolean {
   return bytes.length === wanted.length && bytes.every((value, i) => value === wanted[i]);
 }
 
+/** The signed-in account's ID token, or `null` when nobody is signed in. */
+async function currentIdToken(): Promise<string | null> {
+  const { auth } = await import('@/lib/firebase-staff');
+  return auth.currentUser ? auth.currentUser.getIdToken().catch(() => null) : null;
+}
+
 async function sendSubscription(subscription: PushSubscription, lang: string, welcome = false): Promise<void> {
+  const token = await currentIdToken();
   const response = await fetch('/api/push/subscribe', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
     body: JSON.stringify({ subscription: subscription.toJSON(), lang: lang === 'en' ? 'en' : 'my', welcome }),
   });
   if (!response.ok) throw new Error(`subscribe answered ${response.status}`);
@@ -126,6 +143,38 @@ export async function updatePushLanguage(lang: string): Promise<void> {
   if (!pushSupported() || Notification.permission !== 'granted') return;
   const subscription = await (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription();
   if (subscription) await sendSubscription(subscription, lang).catch(() => undefined);
+}
+
+/**
+ * Re-sends this device's subscription after a sign-in or sign-out, so the
+ * server's record of whose device it is stays true. Quiet no-op when this
+ * device has no subscription.
+ */
+export async function syncPushIdentity(): Promise<void> {
+  if (!pushSupported() || Notification.permission !== 'granted') return;
+  const subscription = await (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription();
+  if (subscription) await sendSubscription(subscription, i18next.language).catch(() => undefined);
+}
+
+/** The owner's controls for payment reminders. */
+export type ReminderStatus = {
+  configured: boolean;
+  account: string | null;
+  lastRun: { status: string; at?: string; shopNotices?: number; digests?: number; vouchers?: number } | null;
+};
+
+export async function reminderAdmin(
+  idToken: string,
+  request: { action: 'status' } | { action: 'key'; key: string } | { action: 'remove-key' } | { action: 'run' },
+): Promise<any> {
+  const response = await fetch('/api/push/reminders', {
+    method: request.action === 'status' ? 'GET' : 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` },
+    ...(request.action === 'status' ? {} : { body: JSON.stringify(request) }),
+  });
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) throw Object.assign(new Error(body.error ?? `answered ${response.status}`), { status: response.status });
+  return body;
 }
 
 /**

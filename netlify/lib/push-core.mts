@@ -42,12 +42,19 @@ export interface PushStore {
 
 export type Lang = 'my' | 'en';
 
-type StoredSubscription = { subscription: PushSubscription; lang: Lang; createdAt: string };
+/** Who a device belongs to, from the verified token it subscribed with. */
+export type Identity = { uid: string; role: string | null; shopId: string | null };
+
+type StoredSubscription = {
+  subscription: PushSubscription;
+  lang: Lang;
+  createdAt: string;
+} & Partial<Identity>;
 
 type Vapid = { publicKey: string; privateKey: string };
 
 /** Who the push services may contact about our traffic. */
-const VAPID_SUBJECT = 'https://plan-b-vision-b2b.netlify.app';
+export const VAPID_SUBJECT = 'https://plan-b-vision-b2b.netlify.app';
 
 /** Keeps a flood of fake subscriptions from turning one send into hours of work. */
 const MAX_SUBSCRIPTIONS = 5000;
@@ -104,10 +111,17 @@ export function parseSubscription(value: unknown): PushSubscription | null {
   return { endpoint, keys: { p256dh, auth } };
 }
 
+/**
+ * Saves a subscription, replacing what was there. `identity` is set when the
+ * device subscribed signed in (payment reminders go by it) and cleared when it
+ * did not — a phone handed to someone else, or signed out, stops getting the
+ * previous account's reminders.
+ */
 export async function saveSubscription(
   store: PushStore,
   subscription: PushSubscription,
   lang: Lang,
+  identity: Identity | null = null,
 ): Promise<'saved' | 'full'> {
   const key = subscriptionKey(subscription.endpoint);
   const known = await store.get(key, { type: 'json' });
@@ -115,7 +129,12 @@ export async function saveSubscription(
     const { blobs } = await store.list({ prefix: 'subs/' });
     if (blobs.length >= MAX_SUBSCRIPTIONS) return 'full';
   }
-  const record: StoredSubscription = { subscription, lang, createdAt: new Date().toISOString() };
+  const record: StoredSubscription = {
+    subscription,
+    lang,
+    createdAt: new Date().toISOString(),
+    ...(identity ?? {}),
+  };
   await store.setJSON(key, record);
   return 'saved';
 }
@@ -346,7 +365,12 @@ function decodePart(part: string): any {
  * Verifies a Firebase ID token the way the Admin SDK does — Google's published
  * certificate, RS256, audience, issuer and expiry — and returns its claims.
  */
-export async function verifyIdToken(token: string, projectId: string): Promise<Record<string, any>> {
+export async function verifyIdToken(
+  token: string,
+  projectId: string,
+  /** Signing certificates by key id; Google's published ones unless a test passes its own. */
+  certificates?: Record<string, string>,
+): Promise<Record<string, any>> {
   const parts = token.split('.');
   if (parts.length !== 3) throw new Error('malformed token');
   const [head, body, signature] = parts;
@@ -354,7 +378,7 @@ export async function verifyIdToken(token: string, projectId: string): Promise<R
   const header = decodePart(head);
   if (header.alg !== 'RS256' || typeof header.kid !== 'string') throw new Error('unexpected token header');
 
-  const certs = (await (await fetch(CERTS_URL)).json()) as Record<string, string>;
+  const certs = certificates ?? ((await (await fetch(CERTS_URL)).json()) as Record<string, string>);
   const pem = certs[header.kid];
   if (!pem) throw new Error('unknown signing key');
 
@@ -371,6 +395,14 @@ export async function verifyIdToken(token: string, projectId: string): Promise<R
   if (typeof claims.iat !== 'number' || claims.iat > now + 300) throw new Error('issued in the future');
   if (typeof claims.sub !== 'string' || !claims.sub) throw new Error('no subject');
   return claims;
+}
+
+/** The owner: a POS ADMIN, or the owner's own address. Keys and money matters only. */
+export function isOwner(claims: Record<string, any>): boolean {
+  return (
+    claims.role === 'ADMIN' ||
+    (claims.email_verified === true && BOOTSTRAP_ADMINS.includes(String(claims.email)))
+  );
 }
 
 /**

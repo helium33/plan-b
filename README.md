@@ -52,6 +52,16 @@
     else (a promotion, a holiday closing). Catalogue admins only; the function
     verifies the sender's Firebase ID token.
 
+  - **Payment-due reminders** — every day at 09:00 Yangon time, a shop's own
+    devices are reminded 3 days and 1 day before a voucher is due, on the day,
+    the day after, and weekly while it stays unpaid; a sales rep's devices get
+    one collections summary for their shops. A device is linked to the account
+    it was signed in with (verified ID token), and unlinked on sign-out. The
+    job reads vouchers with a Google service-account key the owner uploads in
+    Admin → Credit → *Payment reminders* (a "Cloud Datastore Viewer" key is all
+    it needs; it is kept in Netlify Blobs, never in the repo). A
+    `FIREBASE_SERVICE_ACCOUNT` environment variable works too.
+
   People switch it on from the account page (person icon) or the one-time
   prompt. Everything runs on Netlify: functions in `netlify/functions/push-*`,
   subscriptions and the VAPID key pair in Netlify Blobs (store `push` — the
