@@ -36,6 +36,7 @@ import { POS_LINKS_COLLECTION, normalizeModelNo } from '@/lib/pos/catalog-link';
 import { MAIN_LOCATION, POS } from '@/lib/pos/schema';
 import { FRAMES_COLLECTION } from '@/lib/product';
 import type { FrameCategory, FrameMaterial, FrameShape, StockStatus } from '@/lib/attributes';
+import { announceNewFrames } from '@/lib/push';
 
 /** Marks a catalogue entry this sync owns. */
 export const POS_SOURCE = 'POS';
@@ -354,6 +355,9 @@ export async function syncCatalogueFromPos(): Promise<SyncReport> {
     }
     await batch.commit();
   }
+
+  // Frames new to the catalogue: subscribers hear now, not at the next check.
+  if (report.added.length > 0) announceNewFrames();
 
   return report;
 }

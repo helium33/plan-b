@@ -10,6 +10,7 @@ import { deleteDoc, doc, serverTimestamp, setDoc, updateDoc } from 'firebase/fir
 import { db } from '@/lib/firebase';
 import { FRAMES_COLLECTION, type FrameDoc, frameSlug } from '@/lib/product';
 import { deleteFrameMedia } from '@/lib/media/upload';
+import { announceNewFrames } from '@/lib/push';
 
 /** Everything except the derived id, which comes from brand + frame code. */
 export type FrameInput = Omit<FrameDoc, 'id' | 'createdAtMs' | 'fromPos'>;
@@ -41,6 +42,11 @@ export async function saveFrame(
     createdAtMs: options.existingCreatedAtMs ?? Date.now(),
     updatedAt: serverTimestamp(),
   }, { merge: options.id !== undefined });
+
+  // A new, visible frame: let subscribers hear now rather than at the next
+  // scheduled check. The server announces each frame once, so an edit that
+  // re-saves an old frame announces nothing.
+  if (options.id === undefined && input.published) announceNewFrames();
 
   return { id };
 }

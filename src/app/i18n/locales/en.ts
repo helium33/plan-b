@@ -622,6 +622,39 @@ export const en = {
     hint: 'Swipe up for more',
   },
 
+  /* ── Notifications on this device ──────────────────────────────────────── */
+
+  notify: {
+    title: 'Notifications',
+    body: 'Get a notification on this phone when new frames arrive, and when the shop has news.',
+    on: 'On for this device',
+    turnOn: 'Turn on notifications',
+    turnOff: 'Turn off',
+    blocked:
+      'Notifications are blocked for this site. Allow them in your browser or phone settings, then come back.',
+    unsupported: 'This browser cannot show notifications. Open the site in Chrome, or install the app.',
+    iosInstall:
+      'On an iPhone, add the app to your Home Screen first: tap Share, then “Add to Home Screen”. Open it from the Home Screen and turn notifications on here.',
+    install: 'Install the app',
+    installHint: 'Puts Plan B Vision on your home screen, like any other app.',
+    failed: 'Could not turn notifications on. Check your connection and try again.',
+    enabled: 'Notifications are on. We will tell you when new frames arrive.',
+    prompt: 'Get a notification when new frames arrive?',
+    promptInstall: 'Add the app to your Home Screen to get notifications about new frames.',
+    promptAction: 'Turn on',
+    promptHow: 'How',
+    broadcast: {
+      title: 'Send a notification',
+      body: 'Goes to every phone that turned notifications on — new stock, a promotion, a holiday closing.',
+      titleLabel: 'Title',
+      messageLabel: 'Message',
+      send: 'Send to all',
+      sent_one: 'Sent to {{count}} device.',
+      sent_other: 'Sent to {{count}} devices.',
+      failed: 'Could not send. Check your connection and that you are signed in as an admin.',
+    },
+  },
+
   /* ── The shop's credit account (shared with the POS) ────────────────────── */
 
   account: {

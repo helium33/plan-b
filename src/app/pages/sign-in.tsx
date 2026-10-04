@@ -28,6 +28,7 @@ import { ROUTES } from '@/app/config/navigation';
 import { useAuth } from '@/app/hooks/use-auth';
 import { useDocumentTitle } from '@/app/hooks/use-document-title';
 import { useIsAdmin } from '@/app/hooks/use-is-admin';
+import { NotificationsCard } from '@/app/components/notifications/notifications-card';
 import { useRole } from '@/app/hooks/use-role';
 import { resolveErrorKey, signInWithGoogle } from '@/lib/auth';
 
@@ -126,6 +127,8 @@ export function SignInPage() {
             </Button>
           ) : null}
 
+          <NotificationsCard />
+
           <Button asChild size="lg" variant="outline" className="min-h-11 w-full">
             <Link to={ROUTES.goodbye} replace>
               <LogOut className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
@@ -151,6 +154,8 @@ export function SignInPage() {
         </div>
 
         <GoogleButton onClick={() => void handleGoogle()} loading={googleBusy} />
+
+        <NotificationsCard />
       </div>
     </WelcomeScreen>
   );

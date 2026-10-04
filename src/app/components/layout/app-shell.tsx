@@ -25,6 +25,7 @@ import { useTranslation } from 'react-i18next';
 import { CatalogFilterGroups } from '@/app/components/catalog/filter-groups';
 import { LanguageToggle } from '@/app/components/common/language-toggle';
 import { BrandBadge } from '@/app/components/brand/brand-logo';
+import { PushPrompt } from '@/app/components/notifications/push-prompt';
 import { SplashScreen } from '@/app/components/common/splash-screen';
 import { ThemeToggle } from '@/app/components/common/theme-toggle';
 import { HowToUseModal } from '@/app/components/onboarding/how-to-use';
@@ -137,6 +138,8 @@ export function AppShell() {
 
       {/* ── Everything to the right of it ───────────────────────────────────── */}
       <div className="flex min-h-dvh flex-col md:pl-64">
+        <PushPrompt />
+
         <header className="sticky top-0 z-20 border-b border-border bg-background/90 backdrop-blur-md">
           <div className="mx-auto flex h-14 w-full max-w-6xl items-center gap-2 px-4">
             {/* The sidebar already carries this on a desktop. */}

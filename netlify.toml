@@ -35,6 +35,11 @@
   command = "npm run build"
   publish = "dist"
 
+# Notifications (netlify/functions/push-*): bundled by Netlify with esbuild.
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"
+
 [build.environment]
   # Match the local toolchain rather than letting Netlify pick a default that
   # differs from what the lockfile was resolved against.
@@ -88,8 +93,14 @@
     # so no camera permission is needed. Denied explicitly.
     Permissions-Policy = "camera=(), microphone=(), geolocation=()"
 
-# /sw.js retires the POS's old offline cache on this address (see public/sw.js).
-# It must never be cached itself, or a browser keeps the old worker longer.
+[[headers]]
+  for = "/manifest.webmanifest"
+  [headers.values]
+    Content-Type = "application/manifest+json"
+
+# /sw.js is the notifications worker (see public/sw.js), which also clears the
+# POS's old offline cache from this address. It must never be cached itself,
+# or a browser keeps an old worker longer.
 [[headers]]
   for = "/sw.js"
   [headers.values]

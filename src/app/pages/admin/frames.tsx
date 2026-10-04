@@ -23,6 +23,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 
 import { PosLinkPanel } from '@/app/components/admin/pos-link-panel';
+import { PushBroadcastPanel } from '@/app/components/admin/push-broadcast-panel';
 import { Button } from '@/app/components/ui/button';
 import { cn } from '@/app/components/ui/utils';
 import { ROUTES } from '@/app/config/navigation';
@@ -96,6 +97,8 @@ export function AdminFramesPage() {
           {t('common.errorBody')}
         </p>
       ) : null}
+
+      <PushBroadcastPanel />
 
       {frames && frames.length === 0 ? <PosLinkPanel /> : null}
 
