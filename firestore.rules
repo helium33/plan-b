@@ -94,47 +94,6 @@ service cloud.firestore {
         || (signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
     }
 
-    // Only the verified store owner and POS administrators see buyer details.
-    function orderManager() {
-      return isAdmin() || (isBootstrapAdmin()
-        && request.auth.token.email == 'kyawwinhtun564@gmail.com');
-    }
-
-    match /webOrders/{ref} {
-      function postedCredit(o) {
-        let id = o.voucherId;
-        let v = getAfter(/databases/$(database)/documents/vouchers/$(id)).data;
-        return !exists(/databases/$(database)/documents/vouchers/$(id))
-          && v.createdBy == request.auth.uid && v.channel == 'WEB'
-          && v.voucherNo == ref && v.termDays == 7 && v.grandTotal == o.subtotalKyat
-          && v.dueDate.toMillis() == o.dueAtMs;
-      }
-      function validOrder(o) {
-        let uid = request.auth.uid;
-        return o.uid == uid && o.review == 'new' && o.submittedAt == request.time
-          && ref.matches('^[A-Za-z0-9-]{6,50}$')
-          && o.phone is string && o.phone.matches('^(09|[+]959)[0-9]{7,9}$')
-          && o.shopName is string && o.shopName.size() > 0
-          && o.contactName is string && o.contactName.size() > 0
-          && o.shipTo is string && o.shipTo.size() > 0
-          && o.totalPieces is int && o.totalPieces > 0
-          && o.subtotalKyat is int && o.subtotalKyat > 0
-          && o.lines is list && o.lines.size() > 0 && o.lines.size() <= 240
-          && getAfter(/databases/$(database)/documents/users/$(uid)/orders/$(ref)).data == o
-          && ((!('voucherId' in o) && !('dueAtMs' in o)
-              && (o.paymentMethod == 'credit'
-                || (o.paymentMethod == 'kpay' && o.transferRef is string
-                  && o.transferRef.size() >= 4 && o.transferRef.size() <= 60)))
-            || (o.paymentMethod == 'credit' && 'voucherId' in o && postedCredit(o)));
-      }
-      allow create: if signedIn() && validOrder(request.resource.data);
-      allow read: if orderManager();
-      allow update: if orderManager() && resource.data.review == 'new'
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['review'])
-        && request.resource.data.review == (resource.data.paymentMethod == 'kpay' ? 'paid' : 'called')
-        && getAfter(/databases/$(database)/documents/users/$(resource.data.uid)/orders/$(ref)).data == request.resource.data;
-    }
-
     // ================================================================= users
     //
     // One document per account, shared by both apps. The POS keeps the staff
@@ -162,15 +121,7 @@ service cloud.firestore {
 
       // The web app buyer's own order history. Ownership is the path.
       match /orders/{reference} {
-        allow read: if signedIn() && request.auth.uid == uid;
-        allow create: if signedIn() && request.auth.uid == uid
-          && (!('review' in request.resource.data)
-            || (request.resource.data.review == 'new'
-              && request.resource.data.uid == uid
-              && getAfter(/databases/$(database)/documents/webOrders/$(reference)).data == request.resource.data));
-        allow update: if orderManager()
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['review'])
-          && getAfter(/databases/$(database)/documents/webOrders/$(reference)).data == request.resource.data;
+        allow read, write: if signedIn() && request.auth.uid == uid;
       }
     }
 

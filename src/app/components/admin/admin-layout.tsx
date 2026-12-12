@@ -1,4 +1,3 @@
-import { OrderInbox } from '@/app/pages/admin/orders';
 /**
  * Shell for the admin area: the access gate plus tab navigation.
  *
@@ -11,7 +10,7 @@ import { OrderInbox } from '@/app/pages/admin/orders';
  * security.
  */
 import { useState } from 'react';
-import { Outlet, NavLink, Link, useMatch } from 'react-router-dom';
+import { Outlet, NavLink, Link } from 'react-router-dom';
 import { Check, Database, KeyRound, Loader2, Package, ShieldAlert, Upload, Wallet } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
@@ -24,7 +23,6 @@ import { AdminSetupInstructions } from '@/app/components/admin/setup-instruction
 import { isBootstrapAdminEmail } from '@/config/admins';
 
 export function AdminLayout() {
-  const viewingOrders = useMatch('/admin/orders');
   const { t } = useTranslation();
   const { isAdmin, checking, viaBootstrapEmail, hasAdminRecord, claimAdminRecord } = useIsAdmin();
   const { isSignedIn, isLoading, user } = useAuth();
@@ -115,7 +113,6 @@ export function AdminLayout() {
         </h1>
         <p className="mt-1.5 text-sm text-muted-foreground">{t('admin.subtitle')}</p>
       </header>
-      {!viewingOrders && user?.email?.toLowerCase() === 'kyawwinhtun564@gmail.com' && user.emailVerified && <OrderInbox compact />}
 
       <nav
         aria-label={t('admin.title')}

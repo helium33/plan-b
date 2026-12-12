@@ -74,8 +74,8 @@ import type { QuantityMap } from '@/lib/wholesale';
 /** Firestore's hard cap on writes in one batch. */
 const MAX_BATCH_WRITES = 500;
 
-/** Writes that do not scale with lines: voucher, shop, ledger, history, inbox, audit. */
-const FIXED_WRITES = 6;
+/** Writes that do not scale with lines: voucher, shop, ledger, history, audit. */
+const FIXED_WRITES = 5;
 
 export type PurchaseActor = {
   uid: string;
@@ -90,7 +90,6 @@ export type PurchaseInput = {
   /** The draft, as `priceOrder` lays it out: a frame and its C-number quantities. */
   lines: readonly OrderLineInput[];
   note?: string;
-  delivery: { shopName: string; contactName: string; phone: string; mainPhone: string; shipTo: string; location: string };
   /** Injected by tests. Everything date-dependent is computed from this. */
   now?: Date;
 };
@@ -197,7 +196,7 @@ async function purchase(input: PurchaseInput): Promise<PurchaseResult> {
 
   const voucherRef = doc(collection(db, POS.vouchers));
   const voucherNo = buildDocNo('VN', now);
-  const dueDate = computeDueDate(now, 7);
+  const dueDate = computeDueDate(now, shop.creditTermDays);
   const previousBalance = credit.outstanding;
   const clientAt = now.toISOString();
 
@@ -216,7 +215,7 @@ async function purchase(input: PurchaseInput): Promise<PurchaseResult> {
     channel: WEB_CHANNEL,
 
     issueDate: now,
-    termDays: 7,
+    termDays: shop.creditTermDays,
     dueDate,
 
     items: lines.map((line) => ({
@@ -324,11 +323,7 @@ async function purchase(input: PurchaseInput): Promise<PurchaseResult> {
     }
   }
 
-  const history = {
-    uid: actor.uid,
-    review: 'new',
-    dueAtMs: dueDate.getTime(),
-    discount,
+  batch.set(doc(db, USERS_COLLECTION, actor.uid, ORDERS_SUBCOLLECTION, voucherNo), {
     createdAtMs: now.getTime(),
     submittedAt: serverTimestamp(),
     lines: input.lines
@@ -348,16 +343,16 @@ async function purchase(input: PurchaseInput): Promise<PurchaseResult> {
       }),
     totalPieces: pieces,
     subtotalKyat: grandTotal,
-    billedShop: shop.name,
-    ...input.delivery,
+    shopName: shop.name,
+    contactName: actor.name ?? '',
+    phone: '',
+    shipTo: shop.township,
     paymentMethod: 'credit',
     bank: null,
     note: input.note?.trim() ?? '',
     quantities,
     voucherId: voucherRef.id,
-  };
-  batch.set(doc(db, USERS_COLLECTION, actor.uid, ORDERS_SUBCOLLECTION, voucherNo), history);
-  batch.set(doc(db, 'webOrders', voucherNo), history);
+  });
 
   /* ── 7. Audit ───────────────────────────────────────────────────────── */
 

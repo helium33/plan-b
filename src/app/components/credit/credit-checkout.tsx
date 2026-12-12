@@ -2,7 +2,9 @@
  * Order on credit — the voucher page's way into the POS.
  *
  * Shown to accounts that may buy on credit: a shop for itself, a sales rep or
- * an admin for the shop they have chosen. Other buyers submit a request for manual review.
+ * an admin for the shop they have chosen. Everyone else keeps the Telegram /
+ * Viber send below, which is unchanged — a buyer without a POS account still
+ * orders the way they always have.
  *
  * ── Two taps, on purpose ───────────────────────────────────────────────────
  * This creates a debt. The first tap shows exactly what will be billed to
@@ -17,7 +19,7 @@
  * the truth, and its answer is what the buyer is shown.
  */
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { CreditCard, Gift, Loader2, Store } from 'lucide-react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
@@ -28,7 +30,7 @@ import { ROUTES } from '@/app/config/navigation';
 import { useRole } from '@/app/hooks/use-role';
 import { useShopCredit } from '@/app/hooks/use-shop-credit';
 import { useAuthStore } from '@/app/stores/auth-store';
-import type { PurchaseInput } from '@/lib/pos/handle-purchase';
+import { useOrderStore } from '@/app/stores/order-store';
 import { formatKyat } from '@/lib/format';
 import { canPurchase, computeDueDate } from '@/lib/pos/credit';
 import { handlePurchase, type PurchaseFailure } from '@/lib/pos/handle-purchase';
@@ -57,18 +59,14 @@ function failureMessage(t: TFunction, failure: PurchaseFailure): string {
   }
 }
 
-export function CreditCheckout({ totals, note, delivery, complete, onBusy }: {
-  totals: OrderTotals; note?: string; delivery: PurchaseInput['delivery'];
-  complete: (id: string, amount: number, due: Date) => void;
-  onBusy: (value: boolean) => void;
-}) {
+export function CreditCheckout({ totals, note }: { totals: OrderTotals; note?: string }) {
   const { t } = useTranslation();
-
+  const navigate = useNavigate();
 
   const user = useAuthStore((s) => s.user);
   const { role, ready, can, shopId, shopName } = useRole();
   const account = useShopCredit(shopId, role);
-
+  const clearAll = useOrderStore((s) => s.clearAll);
 
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -96,12 +94,11 @@ export function CreditCheckout({ totals, note, delivery, complete, onBusy }: {
   const discount = loaded?.loyalty.couponAvailable ? loyaltyDiscount(subtotal) : 0;
   const total = subtotal - discount;
   const gate = loaded ? canPurchase(loaded.credit, total) : null;
-  const dueDate = loaded ? computeDueDate(new Date(), 7) : null;
+  const dueDate = loaded ? computeDueDate(new Date(), loaded.shop.creditTermDays) : null;
   const name = loaded?.shop.name ?? shopName ?? '';
 
   const place = async () => {
     setBusy(true);
-    onBusy(true);
     const result = await handlePurchase({
       actor: { uid: user.uid, name: user.displayName ?? user.email, role },
       shopId,
@@ -109,16 +106,15 @@ export function CreditCheckout({ totals, note, delivery, complete, onBusy }: {
         frame: line.frame,
         entries: line.entries.map((entry) => ({ cNumber: entry.variant.cNumber, qty: entry.qty })),
       })),
-      note, delivery,
+      note,
     });
     setBusy(false);
-    onBusy(false);
     setConfirming(false);
 
     if (result.ok) {
-      complete(result.voucherNo, result.grandTotal, result.dueDate);
+      clearAll();
       toast.success(t('account.checkout.placed', { voucherNo: result.voucherNo, amount: formatKyat(result.grandTotal) }));
-
+      navigate(ROUTES.credit);
     } else {
       if (import.meta.env.DEV && 'cause' in result) console.warn('[credit order]', result.cause);
       toast.error(failureMessage(t, result));

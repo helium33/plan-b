@@ -148,7 +148,6 @@ export const en = {
     noSavedBody: 'Tap the heart on any frame to keep it here for later.',
     emptyAction: 'Open catalogue admin',
 
-    enlarge: 'Zoom',
     zoom: 'Enlarge photo of {{name}}',
     closePreview: 'Close preview',
     previousPhoto: 'Previous photo',
@@ -300,7 +299,7 @@ export const en = {
   /* ── Dispatch ────────────────────────────────────────────────────────────── */
 
   dispatch: {
-    title: 'Share voucher · ဘောက်ချာမျှဝေရန်',
+    title: 'Send the order · Order တင်ရန်',
     hint: 'Opens your own Telegram or Viber with the order written out. Ref {{reference}}.',
     /** First line of the sent message. */
     heading: '🕶 PLAN B WHOLESALE — ORDER',
@@ -418,9 +417,7 @@ export const en = {
     weightLabel: 'Weight (g)',
 
     sectionVariants: 'Colours',
-    sheetLabel: 'Colour chart · optional',
-    sheetHint: 'Upload one complete model photo, then choose the C-numbers shown in it. Individual photos are optional with a chart.',
-    variantsNote: 'Without a chart, add one photo for each colour.',
+    variantsNote: 'One block per C-number. At least {{min}} photos each.',
     addVariant: 'Add colour',
     variantHeading: 'Colour {{index}} — {{code}}',
     removeVariant: 'Remove colour {{code}}',

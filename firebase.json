@@ -14,8 +14,6 @@
     "touch the other, and the Storage default allows any signed-in user to write."
   ],
 
-  "functions": [{ "source": "functions", "codebase": "plan-b-orders", "runtime": "nodejs22" }],
-
   "firestore": {
     "rules": "firestore.rules",
     "indexes": "firestore.indexes.json"

@@ -14,7 +14,6 @@
  */
 import { Route, Routes } from 'react-router-dom';
 
-import { OrderInbox } from './orders';
 import { AdminLayout } from '@/app/components/admin/admin-layout';
 import { RequireAuth } from '@/app/components/auth/require-auth';
 import { AdminCreditPage } from '@/app/pages/admin/credit';
@@ -33,7 +32,6 @@ export function AdminSection() {
         }
       >
         <Route index element={<AdminUploadPage />} />
-        <Route path="orders" element={<OrderInbox />} />
         <Route path="frames" element={<AdminFramesPage />} />
         <Route path="seed" element={<AdminSeedPage />} />
         <Route path="credit" element={<AdminCreditPage />} />

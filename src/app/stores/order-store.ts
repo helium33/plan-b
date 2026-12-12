@@ -210,14 +210,14 @@ export const useOrderStore = create<OrderState>()(
     }),
     {
       name: STORAGE_KEY,
-      version: 3,
+      version: 2,
       /** v1 had no branches or payment fields; defaults fill them in. */
       migrate: (persisted) => ({
         branches: [],
         shipToBranchId: null,
-        ...(persisted as object),
-        paymentMethod: (persisted as { paymentMethod?: string })?.paymentMethod === 'credit' ? 'credit' : 'kpay',
+        paymentMethod: 'kpay' as PaymentMethod,
         bank: null,
+        ...(persisted as object),
       }),
     },
   ),

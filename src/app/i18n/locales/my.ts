@@ -147,7 +147,6 @@ export const my: TranslationSchema = {
     noSavedBody: 'ကိုင်းတစ်ခုခုပေါ်ရှိ နှလုံးပုံကို နှိပ်၍ ဤနေရာတွင် သိမ်းထားနိုင်ပါသည်။',
     emptyAction: 'ကတ်တလောက် စီမံရန် ဖွင့်မည်',
 
-    enlarge: 'ချဲ့ကြည့်ရန်',
     zoom: '{{name}} ဓာတ်ပုံ ချဲ့ကြည့်ရန်',
     closePreview: 'ပိတ်ရန်',
     previousPhoto: 'ယခင် ဓာတ်ပုံ',
@@ -297,7 +296,7 @@ export const my: TranslationSchema = {
   /* ── Order တင်ရန် ───────────────────────────────────────────────────────── */
 
   dispatch: {
-    title: 'ဘောက်ချာမျှဝေရန်',
+    title: 'Order တင်ရန်',
     hint: 'သင့် Telegram သို့မဟုတ် Viber ကို Order စာသားပါပြီးသား ဖွင့်ပေးပါမည်။ ကုဒ် {{reference}}။',
     heading: '🕶 PLAN B WHOLESALE — ORDER',
     telegram: 'Telegram ဖြင့် ပို့မည်',
@@ -414,9 +413,7 @@ export const my: TranslationSchema = {
     weightLabel: 'အလေးချိန် (g)',
 
     sectionVariants: 'အရောင်များ',
-    sheetLabel: 'အရောင်စုံပုံ (ထည့်လိုပါက)',
-    sheetHint: 'မော်ဒယ်တစ်မျိုး၏ အရောင်စုံပုံကို တင်ပြီး ပုံထဲပါသည့် C နံပါတ်များကို ရွေးပါ။ အရောင်တစ်ခုချင်းစီ ပုံထပ်တင်ရန် မလိုပါ။',
-    variantsNote: 'အရောင်စုံပုံ မတင်ပါက အရောင်တစ်ခုစီအတွက် ပုံတစ်ပုံ တင်ပါ။',
+    variantsNote: 'C နံပါတ်တစ်ခုလျှင် တစ်ကွက်။ တစ်ခုစီ ဓာတ်ပုံ {{min}} ပုံ အနည်းဆုံး လိုသည်။',
     addVariant: 'အရောင် ထပ်ထည့်',
     variantHeading: 'အရောင် {{index}} — {{code}}',
     removeVariant: 'အရောင် {{code}} ကို ဖယ်ရန်',

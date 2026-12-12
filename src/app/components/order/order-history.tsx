@@ -1,6 +1,13 @@
 /**
  * Past orders, and one-tap re-ordering.
  *
+ * ── Why this needs a sign-in and the rest of the app does not ──────────────
+ * Everything else in this app works anonymously, because the order leaves over
+ * Telegram and the shop identifies the buyer there. History is the exception:
+ * it has to survive a cleared browser and follow the buyer to a new phone, and
+ * only an account can do that. So the drawer is honest about it — signed-out
+ * buyers see what it is for and a way in, not an empty list.
+ *
  * Re-Order copies the stored *quantities* into the draft, never the stored
  * prices. Last month's totals are a record; this month's order re-prices against
  * today's catalogue, which is the only figure the shop will honour.
@@ -55,20 +62,17 @@ function OrderRow({ order, onReorder }: { order: OrderHistoryDoc; onReorder: () 
       </div>
 
       <ul className="mt-2 space-y-0.5">
-        {order.lines.map((line) => (
-          <li key={line.frameId} className="break-words text-[0.7rem] text-muted-foreground">
+        {order.lines.slice(0, 3).map((line) => (
+          <li key={line.frameId} className="truncate text-[0.7rem] text-muted-foreground">
             {line.frameCode} — {line.colours.map((c) => `${c.cNumber}×${c.qty}`).join(' ')}
           </li>
         ))}
+        {order.lines.length > 3 ? (
+          <li className="text-[0.7rem] text-muted-foreground">
+            {t('history.andMore', { count: order.lines.length - 3 })}
+          </li>
+        ) : null}
       </ul>
-      <div className="mt-2 text-xs leading-6">
-        <p>{order.shipTo} · {order.phone}</p>
-        {order.transferRef && <p>ငွေလွှဲအမှတ် {order.transferRef} · {order.review === 'paid' ? 'ငွေလက်ခံပြီး' : 'စစ်ဆေးဆဲ'}</p>}
-        {order.dueAtMs ? <p>Credit စာရင်းဝင်ပြီး · ပေးချေရန် {new Date(order.dueAtMs).toLocaleDateString('en-GB')}</p>
-          : order.paymentMethod === 'credit' && order.review && <p>Credit ၇ ရက် လျှောက်ထားသည် · စာရင်းမဝင်သေးပါ</p>}
-        {order.review === 'called' && <p>Admin ဆက်သွယ်ပြီးပါပြီ။</p>}
-        {order.review && <p>၃ ရက်အတွင်း ပို့ပေးပါမည်။ ကျေးဇူးတင်ပါသည်။ <a className="underline" href="tel:09777661886">Hotline 09777661886</a></p>}
-      </div>
 
       <div className="mt-2 flex items-center justify-between gap-2">
         <span className="text-[0.7rem] text-muted-foreground">

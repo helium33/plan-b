@@ -69,10 +69,10 @@ export const env = {
   },
 
   /** Where finished orders are sent. Handle only — the `@` is stripped for us. */
-  telegramHandle: optional('VITE_TELEGRAM_HANDLE', 'auravision2914_mm'),
+  telegramHandle: optional('VITE_TELEGRAM_HANDLE', 'planbvision'),
 
   /** Shown beside the Viber button so a buyer can save the number. */
-  viberNumber: optional('VITE_VIBER_NUMBER', '09777661886'),
+  viberNumber: optional('VITE_VIBER_NUMBER', '+95 9 000 000 000'),
 
   /**
    * The "How to Use" clip played on first launch.
