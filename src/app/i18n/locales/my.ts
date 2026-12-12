@@ -296,7 +296,7 @@ export const my: TranslationSchema = {
   /* ── Order တင်ရန် ───────────────────────────────────────────────────────── */
 
   dispatch: {
-    title: 'Order တင်ရန်',
+    title: 'ဘောက်ချာမျှဝေရန်',
     hint: 'သင့် Telegram သို့မဟုတ် Viber ကို Order စာသားပါပြီးသား ဖွင့်ပေးပါမည်။ ကုဒ် {{reference}}။',
     heading: '🕶 PLAN B WHOLESALE — ORDER',
     telegram: 'Telegram ဖြင့် ပို့မည်',

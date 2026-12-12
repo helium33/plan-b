@@ -1,18 +1,7 @@
-/**
- * The wholesale voucher — ဘောက်ချာ.
- *
- * One page holds the whole commercial side of the app: the lines, both
- * discounts, the net total, who is ordering, and the way out to Telegram or
- * Viber. That is deliberate. The alternative — a cart, then a checkout, then a
- * confirmation — is a retail shape, and it exists to collect payment details
- * this app never takes. Here there is nothing to collect, so there is nothing to
- * split across pages.
- *
- * Every figure is derived from the draft and the live catalogue on each render.
- * Nothing about the total is stored, so the voucher cannot quote a price the
- * catalogue no longer offers.
- */
-import { Suspense, lazy, useCallback, useMemo, useRef } from 'react';
+import { notifyOrder } from '@/lib/order-alert';
+import { env } from '@/lib/env';
+import { formatKyat } from '@/lib/format';
+import { Suspense, lazy, useEffect, useState, useMemo, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, ReceiptText, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -32,8 +21,8 @@ import { useAuth } from '@/app/hooks/use-auth';
 import { useDocumentTitle } from '@/app/hooks/use-document-title';
 import { useFrames } from '@/app/hooks/use-frames';
 import { useRole } from '@/app/hooks/use-role';
-import { selectedBranch, useOrderStore } from '@/app/stores/order-store';
-import { orderReference, resolveShipTo } from '@/lib/dispatch';
+import { draftPieceCount, selectedBranch, useOrderStore } from '@/app/stores/order-store';
+import { buildTelegramUrl, buildViberUrl, orderReference, resolveShipTo } from '@/lib/dispatch';
 import { saveOrder } from '@/lib/firestore/orders';
 import { frameDisplayName } from '@/lib/product';
 import { priceOrder } from '@/lib/wholesale';
@@ -61,8 +50,8 @@ export function OrderPage() {
   const shop = useOrderStore((s) => s.shop);
   const branches = useOrderStore((s) => s.branches);
   const shipToBranchId = useOrderStore((s) => s.shipToBranchId);
-  const paymentMethod = useOrderStore((s) => s.paymentMethod);
-  const bank = useOrderStore((s) => s.bank);
+  const paymentMethod = useOrderStore((s) => s.paymentMethod === 'credit' ? 'credit' : 'kpay');
+  const bank = null;
   const clearAll = useOrderStore((s) => s.clearAll);
 
   const totals = useMemo(() => priceOrder(frames ?? [], quantities), [frames, quantities]);
@@ -71,25 +60,60 @@ export function OrderPage() {
   /** The printable part of the page — everything the image/PDF export captures. */
   const voucherRef = useRef<HTMLDivElement>(null);
 
-  /**
-   * Files the order under the buyer's account once it has actually gone out.
-   *
-   * Called from every dispatch path — Telegram, Viber, copy, save — because any
-   * of them can be the one the buyer used, and a history that only recorded
-   * Telegram orders would be quietly wrong for everyone else.
-   *
-   * Signed-out buyers simply get no history: `saveOrder` needs a uid, and the
-   * drawer already explains that. Failures are swallowed rather than shown —
-   * the order has *already left*, and an error toast at that moment reads as
-   * "your order failed", which would be the opposite of the truth.
-   */
-  const recordOrder = useCallback(
-    (reference: string) => {
-      if (!user || totals.lines.length === 0) return;
+  const [verified, setVerified] = useState('');
+  const [transfer, setTransfer] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [receipt, setReceipt] = useState<{ id: string; message: string; status: string; uid: string }>();
+  const phone = (branch?.phone.trim() || shop.phone).replace(/[()\s-]/g, '');
+  const delivery = {
+    shopName: shop.shopName.trim(), contactName: shop.contactName.trim(),
+    phone, mainPhone: shop.phone, location: shop.location,
+    shipTo: branch ? [branch.label, branch.city, branch.address].filter(Boolean).join(', ') : shop.location,
+  };
+  const credit = paymentMethod === 'credit';
+  const pos = credit && can('purchase:credit');
+  const validPhone = /^(09|\+959)\d{7,9}$/.test(phone);
+  const ready = roleReady && totals.totalPieces > 0 && totals.totalPieces === draftPieceCount(quantities)
+    && delivery.shopName && delivery.contactName && (branch ? branch.address : shop.location).trim()
+    && validPhone && verified === phone
+    && (credit || (paymentMethod === 'kpay' && transfer.trim().length >= 4));
 
-      void saveOrder(user.uid, {
-        id: reference,
-        createdAtMs: Date.now(),
+  const [redirect, setRedirect] = useState('');
+  useEffect(() => {
+    if (!redirect || receipt?.uid !== user?.uid) return;
+    window.scrollTo(0, 0);
+    const timer = window.setTimeout(() => {
+      setRedirect('');
+      window.location.assign(redirect);
+    }, 3000);
+    return () => window.clearTimeout(timer);
+  }, [redirect, receipt, user?.uid]);
+
+  function complete(id: string, amount: number, due?: Date) {
+    if (!user) return;
+    void notifyOrder(id, user.uid);
+    const status = due ? 'Credit စာရင်းထဲ ထည့်ပြီးပါပြီ။ ပေးချေရမည့်နေ့ ' + due.toLocaleDateString('en-GB')
+      : credit ? 'Credit ၇ ရက် လျှောက်ထားပြီးပါပြီ။ Admin အတည်ပြုရန် စောင့်နေပါသည်။'
+      : 'KPay ငွေလွှဲမှုကို Admin စစ်ဆေးအတည်ပြုပါမည်။';
+    const message = ['Plan B • ' + id, delivery.shopName,
+      ...totals.lines.map(l => l.frame.frameCode + ' ' + l.entries.map(e => e.variant.cNumber + '×' + e.qty).join(', ')),
+      formatKyat(amount), status].join('\n');
+    setReceipt({ id, message, status, uid: user.uid });
+    clearAll();
+    setTransfer('');
+    setVerified('');
+    const link = buildTelegramUrl(message);
+    const fallback = buildTelegramUrl('Plan B • ' + id);
+    if (fallback.ok) setRedirect(link.ok ? link.url : fallback.url);
+  }
+
+  async function submit() {
+    if (!user || !ready || busy || pos) return;
+    setBusy(true);
+    const id = orderReference(totals, shop) + '-' + crypto.randomUUID().slice(0, 8);
+    try {
+      await saveOrder(user.uid, {
+        id, createdAtMs: Date.now(),
         lines: totals.lines.map((line) => ({
           frameId: line.frame.id,
           frameCode: line.frame.frameCode,
@@ -104,27 +128,43 @@ export function OrderPage() {
         })),
         totalPieces: totals.totalPieces,
         subtotalKyat: totals.subtotalKyat,
-        shopName: shop.shopName,
-        contactName: shop.contactName,
-        phone: shop.phone,
-        shipTo: branch
-          ? [branch.label, branch.city, branch.address].filter(Boolean).join(', ')
-          : shop.location,
-        paymentMethod,
-        bank,
-        note: shop.note,
-        quantities,
-      }).catch(() => {
-        /* See above: never surface this. */
+        ...delivery, paymentMethod, bank: null, transferRef: credit ? '' : transfer.trim(),
+        note: shop.note, quantities,
       });
-    },
-    [user, totals, shop, branch, paymentMethod, bank, quantities],
-  );
+    } catch {
+      toast.error('အော်ဒါ မတင်နိုင်ပါ။ ဘောက်ချာကို သိမ်းထားပါသည်။ ငွေထပ်မလွှဲဘဲ Hotline သို့ ဆက်သွယ်ပါ။');
+      return;
+    } finally {
+      setBusy(false);
+    }
+    complete(id, totals.subtotalKyat);
+  }
 
   // `quantities` is the source of truth for "is there a draft?", not `totals`:
   // until the catalogue loads there are no priced lines, and showing the empty
   // state then would tell a buyer their order had vanished.
   const hasDraft = Object.keys(quantities).length > 0;
+
+  if (!hasDraft && receipt && receipt.uid === user?.uid) {
+    const telegram = buildTelegramUrl(receipt.message);
+    const viber = buildViberUrl(receipt.message);
+    return (
+      <section onClick={() => setRedirect('')} className="mx-auto my-8 max-w-lg space-y-4 rounded-3xl border bg-card p-6 text-sm leading-7">
+        <h1 className="text-lg font-bold text-primary">အော်ဒါတင်ခြင်း ပြီးဆုံးပါပြီ</h1>
+        <p>{receipt.id} · {receipt.status}</p>
+        <p>၃ ရက်အတွင်း ပစ္စည်းပို့ပေးပါမည်။ ဝယ်ယူအားပေးမှုအတွက် Plan B မိသားစုမှ ကျေးဇူးတင်ပါသည်။</p>
+        <p>မေးမြန်းလိုပါက <a className="underline" href="tel:09777661886">Plan B Hotline 09777661886</a> သို့ ဆက်သွယ်ပါ။</p>
+        {redirect && <button className="underline" onClick={() => setRedirect('')}>Telegram သို့ သွားမည် · ဒီမှာပဲ ဆက်နေမည်</button>}
+        <p>စာပို့ရန် Telegram တွင် Send ကိုနှိပ်ပါ။ Viber တွင် 09777661886 ကို ရွေးပို့ပါ။</p>
+        <div className="flex gap-3">
+          <Button asChild><a href={telegram.ok ? telegram.url : 'https://t.me/auravision2914_mm'}>Telegram</a></Button>
+          <Button asChild variant="outline"><a href={viber.ok ? viber.url : 'viber://chat?number=%2B959777661886'}>Viber</a></Button>
+        </div>
+        <OrderHistoryDrawer />
+        <Link className="block underline" to={ROUTES.catalog}>ပစ္စည်းများ ပြန်ကြည့်ရန်</Link>
+      </section>
+    );
+  }
 
   if (!hasDraft) {
     return (
@@ -161,7 +201,7 @@ export function OrderPage() {
     // Capped narrower than the catalogue on purpose: a voucher is a document to
     // read down, and stretching it across a 1280px screen turns every line into
     // a label at one edge and a number at the other.
-    <div className="mx-auto max-w-2xl space-y-3 px-4 py-4">
+    <fieldset disabled={busy} className="mx-auto min-w-0 max-w-2xl space-y-3 px-4 py-4">
       <header className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h1 className="text-lg font-semibold tracking-tight text-foreground">
@@ -226,20 +266,40 @@ export function OrderPage() {
         )}
       </div>
 
-      {/* Accounts with a POS credit account order straight into it; everyone
-          else — and anyone who prefers — still sends it over Telegram below. */}
-      {roleReady && can('purchase:credit') ? (
-        <Suspense fallback={null}>
-          <CreditCheckout totals={totals} note={shop.note} />
-        </Suspense>
-      ) : null}
-
       <ShopDetailsForm />
-
       <BranchPicker />
-
       <PaymentPicker />
-
+      <section className="space-y-4 rounded-3xl border bg-card p-4 text-sm leading-7">
+        <h2 className="text-base font-bold">အော်ဒါ အတည်ပြုရန် · {formatKyat(totals.subtotalKyat)}</h2>
+        {!credit && (
+          <div className="rounded-xl bg-muted p-3">
+            {env.useSampleCatalogue && <strong className="text-destructive">စမ်းသပ်စနစ် ဖြစ်ပါသည်။ ငွေမလွှဲပါနှင့်။</strong>}
+            <p>KPay · U Yan Naing Soe · <strong>09965381717</strong></p>
+            <p>လက်ခံသူအမည် စစ်ပြီးမှ ငွေလွှဲပါ။ Admin က ငွေဝင်ကြောင်း စစ်ဆေးပါမည်။</p>
+            <label>ငွေလွှဲမှတ်တမ်းအမှတ် (PIN / OTP မထည့်ပါနှင့်)
+              <input className="block min-h-11 w-full rounded-lg border bg-background px-3" maxLength={60}
+                value={transfer} onChange={e => setTransfer(e.target.value)} />
+            </label>
+          </div>
+        )}
+        <p>ဆိုင်အမည်၊ လက်ခံသူအမည်၊ ဖုန်းနှင့် ပို့ရမည့်လိပ်စာ ဖြည့်ပါ။ ၃ ရက်အတွင်း ပို့ပေးပါမည်။</p>
+        {!validPhone && <p className="text-destructive">09 သို့မဟုတ် +959 ဖြင့် စသော ဖုန်းနံပါတ် ထည့်ပါ။</p>}
+        <label className="flex items-center gap-3 rounded-xl border p-3">
+          <input type="checkbox" className="size-5 shrink-0" disabled={!validPhone}
+            checked={!!phone && verified === phone} onChange={e => setVerified(e.target.checked ? phone : '')} />
+          {phone || '09…'} သည် အော်ဒါအတည်ပြုရန် ဆက်သွယ်နိုင်သော ဖုန်းနံပါတ်မှန်ပါသည်။
+        </label>
+        <p>အတည်ပြုပြီးလျှင် Telegram သို့ တန်းသွားပါမည်။ မေးမြန်းရန် <a className="underline" href="tel:09777661886">09777661886</a></p>
+        {!user ? <Link to={ROUTES.signIn} className="underline">ဝယ်ယူရန် အကောင့်ဝင်ပါ</Link>
+          : pos ? ready && <Suspense fallback={null}>
+            <CreditCheckout totals={totals} note={shop.note} delivery={delivery} onBusy={setBusy} complete={complete} />
+          </Suspense> : (
+            <Button className="min-h-12 w-full" disabled={!ready || busy} onClick={submit}>
+              {busy ? 'ပေးပို့နေပါသည်…' : credit ? 'Credit ၇ ရက် လျှောက်ထားမည်' : 'ဝယ်ယူမည် သေချာပြီ'}
+            </Button>
+          )}
+      </section>
+      <p className="px-2 text-xs leading-6">ဘောက်ချာ မျှဝေခြင်းဖြင့် အော်ဒါမတင်ရသေးပါ။ အပေါ်ရှိ အတည်ပြုခလုတ်ကို နှိပ်ပါ။</p>
       <DispatchPanel
         totals={totals}
         shop={shop}
@@ -247,8 +307,7 @@ export function OrderPage() {
         paymentMethod={paymentMethod}
         bank={bank}
         voucherRef={voucherRef}
-        onSent={recordOrder}
       />
-    </div>
+    </fieldset>
   );
 }

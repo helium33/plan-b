@@ -1,0 +1,6 @@
+{
+  "name": "plan-b-order-alerts",
+  "private": true,
+  "engines": {"node":"22"},
+  "dependencies": {"firebase-functions": "^6.4.0", "firebase-admin": "^13.4.0"}
+}

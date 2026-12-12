@@ -24,7 +24,7 @@ import {
   orderBy,
   query,
   serverTimestamp,
-  setDoc,
+  writeBatch,
 } from 'firebase/firestore';
 
 import { db } from '@/lib/firebase';
@@ -52,6 +52,14 @@ export type OrderHistoryLine = {
 export type OrderHistoryDoc = {
   /** The `PBW-XXXX` reference shown on the voucher. Also the document id. */
   id: string;
+  transferRef?: string;
+  dueAtMs?: number;
+  voucherId?: string;
+  mainPhone?: string;
+  location?: string;
+  discount?: number;
+  billedShop?: string;
+  review?: string;
   createdAtMs: number;
 
   lines: OrderHistoryLine[];
@@ -71,28 +79,15 @@ export type OrderHistoryDoc = {
   quantities: Record<string, QuantityMap>;
 };
 
-/**
- * Saves an order under `users/{uid}/orders/{reference}`.
- *
- * The reference is the document id, so sending the same unchanged order twice
- * updates one record instead of creating a duplicate the shop then has to work
- * out is the same order. `orderReference` is content-derived, which is what makes
- * that idempotence real rather than accidental.
- *
- * Failures are surfaced to the caller rather than swallowed: unlike the sign-in
- * record, the buyer is actively looking at this and a silently missing invoice is
- * worse than an error they can retry.
- */
+/** Submit one immutable inbox snapshot together with the buyer's history. */
 export async function saveOrder(uid: string, order: OrderHistoryDoc): Promise<void> {
   const { id, ...rest } = order;
 
-  await setDoc(doc(db, USERS_COLLECTION, uid, ORDERS_SUBCOLLECTION, id), {
-    ...rest,
-    // Client clock drives the sort key so the list orders correctly before the
-    // server round-trip lands; `submittedAt` is the authoritative one.
-    createdAtMs: order.createdAtMs,
-    submittedAt: serverTimestamp(),
-  });
+  const batch = writeBatch(db);
+  const data = { ...rest, submittedAt: serverTimestamp(), review: 'new', uid };
+  batch.set(doc(db, USERS_COLLECTION, uid, ORDERS_SUBCOLLECTION, id), data);
+  batch.set(doc(db, 'webOrders', id), data);
+  await batch.commit();
 }
 
 function asNumber(value: unknown, fallback = 0): number {
@@ -104,15 +99,15 @@ function asString(value: unknown, fallback = ''): string {
 }
 
 /** Reads a stored order back, defending every field the UI renders. */
-function normalizeOrder(id: string, data: Record<string, unknown>): OrderHistoryDoc {
+export function normalizeOrder(id: string, data: Record<string, unknown>): OrderHistoryDoc {
   const lines = Array.isArray(data.lines)
-    ? (data.lines as Record<string, unknown>[]).map((line) => ({
+    ? (data.lines as Record<string, unknown>[]).filter(Boolean).map((line) => ({
         frameId: asString(line.frameId),
         frameCode: asString(line.frameCode),
         name: asString(line.name),
         unitPriceKyat: asNumber(line.unitPriceKyat),
         colours: Array.isArray(line.colours)
-          ? (line.colours as Record<string, unknown>[]).map((colour) => ({
+          ? (line.colours as Record<string, unknown>[]).filter(Boolean).map((colour) => ({
               cNumber: asString(colour.cNumber),
               qty: asNumber(colour.qty),
             }))
@@ -127,6 +122,14 @@ function normalizeOrder(id: string, data: Record<string, unknown>): OrderHistory
 
   return {
     id,
+    transferRef: asString(data.transferRef),
+    mainPhone: asString(data.mainPhone),
+    location: asString(data.location),
+    billedShop: asString(data.billedShop),
+    discount: asNumber(data.discount),
+    voucherId: asString(data.voucherId),
+    dueAtMs: asNumber(data.dueAtMs),
+    review: asString(data.review),
     createdAtMs: asNumber(data.createdAtMs),
     lines,
     totalPieces: asNumber(data.totalPieces),
@@ -136,7 +139,7 @@ function normalizeOrder(id: string, data: Record<string, unknown>): OrderHistory
     phone: asString(data.phone),
     shipTo: asString(data.shipTo),
     paymentMethod: asString(data.paymentMethod, 'kpay') as PaymentMethod,
-    bank: (data.bank as Bank | null) ?? null,
+    bank: asString(data.bank) as Bank || null,
     note: asString(data.note),
     quantities: (data.quantities as Record<string, QuantityMap>) ?? {},
   };

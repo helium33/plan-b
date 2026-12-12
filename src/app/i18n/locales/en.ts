@@ -299,7 +299,7 @@ export const en = {
   /* ── Dispatch ────────────────────────────────────────────────────────────── */
 
   dispatch: {
-    title: 'Send the order · Order တင်ရန်',
+    title: 'Share voucher · ဘောက်ချာမျှဝေရန်',
     hint: 'Opens your own Telegram or Viber with the order written out. Ref {{reference}}.',
     /** First line of the sent message. */
     heading: '🕶 PLAN B WHOLESALE — ORDER',

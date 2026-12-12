@@ -16,7 +16,7 @@ import { useTranslation } from 'react-i18next';
 import { Button } from '@/app/components/ui/button';
 import { cn } from '@/app/components/ui/utils';
 import { useOrderStore, type ShopDetails } from '@/app/stores/order-store';
-import { BANKS, PAYMENT_METHODS, needsBank, needsShopName } from '@/lib/payment';
+import { needsShopName } from '@/lib/payment';
 
 type FieldKey = keyof ShopDetails;
 
@@ -239,15 +239,13 @@ export function PaymentPicker() {
   const { t } = useTranslation();
 
   const paymentMethod = useOrderStore((s) => s.paymentMethod);
-  const bank = useOrderStore((s) => s.bank);
   const shopName = useOrderStore((s) => s.shop.shopName);
   const setPaymentMethod = useOrderStore((s) => s.setPaymentMethod);
-  const setBank = useOrderStore((s) => s.setBank);
 
   return (
     <Section title={t('order.paymentSection')} hint={t('order.paymentSectionHint')}>
-      <div role="radiogroup" aria-label={t('order.paymentSection')} className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-        {PAYMENT_METHODS.map((method) => (
+      <div role="radiogroup" aria-label={t('order.paymentSection')} className="mt-3 grid grid-cols-2 gap-2">
+        {(['kpay', 'credit'] as const).map((method) => (
           <button
             key={method}
             type="button"
@@ -268,50 +266,10 @@ export function PaymentPicker() {
       </div>
 
       {/* Only asked when it means something — see `needsBank`. */}
-      {needsBank(paymentMethod) ? (
-        <fieldset className="mt-3">
-          <legend className="mb-1.5 text-[0.75rem] font-medium text-foreground">
-            <span className="font-myanmar">{t('order.chooseBank')}</span>
-          </legend>
-          <div className="flex flex-wrap gap-2">
-            {BANKS.map((option) => (
-              <button
-                key={option}
-                type="button"
-                aria-pressed={bank === option}
-                onClick={() => setBank(bank === option ? null : option)}
-                className={cn(
-                  'min-h-11 rounded-full border px-5 text-[0.82rem] font-semibold transition-colors',
-                  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                  bank === option
-                    ? 'border-primary bg-primary text-primary-foreground'
-                    : 'border-border bg-background text-foreground',
-                )}
-              >
-                {option}
-              </button>
-            ))}
-          </div>
-
-          {bank === null ? (
-            <p className="mt-1.5 text-[0.72rem] text-orange-700 dark:text-orange-400">
-              {t('order.bankRequired')}
-            </p>
-          ) : null}
-        </fieldset>
-      ) : null}
-
-      {/*
-        Credit does not open a picker here — it points back at the shop-name
-        field already collected above. Adding a second, Firestore-backed shop
-        selector would mean this public page reading the credit ledger just to
-        support one payment chip, which is exactly the boundary this feature is
-        built to not cross. See the note on `needsShopName` in `lib/payment.ts`.
-      */}
       {needsShopName(paymentMethod) ? (
         <div className="mt-3 rounded-xl border border-primary/30 bg-primary/5 p-3">
           <p className="text-[0.78rem] leading-relaxed text-foreground">
-            <span className="font-myanmar">{t('order.creditHint')}</span>
+            <span className="font-myanmar">Credit ၇ ရက် · POS ချိတ်ထားသောဆိုင်များသာ စာရင်းသွင်းနိုင်ပါသည်။ အခြားဆိုင်များအတွက် Admin ခွင့်ပြုချက်လိုပါသည်။</span>
           </p>
           {shopName.trim() ? (
             <p className="mt-1.5 text-[0.78rem] font-semibold text-foreground">

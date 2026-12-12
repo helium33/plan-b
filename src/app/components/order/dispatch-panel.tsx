@@ -42,7 +42,6 @@ export function DispatchPanel({
   paymentMethod,
   bank,
   voucherRef,
-  onSent,
 }: {
   totals: OrderTotals;
   shop: ShopDetails;
@@ -52,8 +51,6 @@ export function DispatchPanel({
   bank: Bank | null;
   /** The voucher element, captured for the image and PDF exports. */
   voucherRef: React.RefObject<HTMLElement>;
-  /** Called once the order has actually left, so it can be filed in history. */
-  onSent: (reference: string, message: string) => void;
 }) {
   const { t } = useTranslation();
   const [copied, setCopied] = useState(false);
@@ -95,7 +92,6 @@ export function DispatchPanel({
     setCopied(ok);
     toast[ok ? 'success' : 'error'](t(ok ? 'dispatch.copied' : 'dispatch.copyFailed'));
     if (ok) {
-      onSent(reference, message);
       window.setTimeout(() => setCopied(false), 2_500);
     }
   };
@@ -114,7 +110,6 @@ export function DispatchPanel({
     toast[result.ok ? 'success' : 'error'](
       t(result.ok ? 'dispatch.exportSaved' : 'dispatch.exportFailed'),
     );
-    if (result.ok) onSent(reference, message);
   };
 
   return (
@@ -167,7 +162,6 @@ export function DispatchPanel({
                   href={telegram.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  onClick={() => onSent(reference, message)}
                 >
                   <TelegramIcon className="h-4 w-4" />
                   {t('dispatch.telegram')}
@@ -190,7 +184,7 @@ export function DispatchPanel({
                   {t('dispatch.viber')}
                 </span>
               ) : (
-                <a href={viber.url} onClick={() => onSent(reference, message)}>
+                <a href={viber.url}>
                   <ViberIcon className="h-4 w-4" />
                   {t('dispatch.viber')}
                 </a>
