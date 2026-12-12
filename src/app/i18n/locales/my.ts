@@ -279,7 +279,7 @@ export const my: TranslationSchema = {
     paymentSectionHint: 'မည်သည့် အကောင့်ကို စောင့်ရမည်ကို ကျွန်ုပ်တို့ သိရှိနိုင်ရန်။',
     chooseBank: 'မည်သည့် ဘဏ်လဲ?',
     bankRequired: 'သင့်ငွေလွှဲကို တိုက်ဆိုင်စစ်နိုင်ရန် ဘဏ်တစ်ခု ရွေးပါ။',
-    creditHint: 'ဤ Order ကို ဆိုင်၏ အကြွေးစာရင်းသို့ ထည့်ပါမည်။ ဆိုင်အမည် အထက်တွင် ထည့်ထားကြောင်း သေချာပါစေ။',
+    creditHint: 'POS အကောင့်မှ တိုက်ရိုက်မဝယ်ပါက Credit အတွက် Admin အတည်ပြုချက် လိုပါသည်။ ဆိုင်အမည် အထက်တွင် ထည့်ထားကြောင်း သေချာပါစေ။',
     shopNameRequiredForCredit: 'ဘယ်ဆိုင်ရဲ့ အကြွေးမှန်း သိရအောင် အထက်မှာ ဆိုင်အမည် ထည့်ပါ။',
 
     emptyTitle: 'ဘောက်ချာ မရှိသေးပါ',
@@ -299,9 +299,9 @@ export const my: TranslationSchema = {
   /* ── Order တင်ရန် ───────────────────────────────────────────────────────── */
 
   dispatch: {
-    title: 'Order တင်ရန်',
+    title: 'ဘောက်ချာမူကြမ်း မျှဝေရန်',
     hint: 'သင့် Telegram သို့မဟုတ် Viber ကို Order စာသားပါပြီးသား ဖွင့်ပေးပါမည်။ ကုဒ် {{reference}}။',
-    heading: '🕶 PLAN B WHOLESALE — ORDER',
+    heading: '🕶 PLAN B WHOLESALE — DRAFT',
     telegram: 'Telegram ဖြင့် ပို့မည်',
     viber: 'Viber ဖြင့် ပို့မည်',
     copy: 'Order စာသား ကူးယူရန်',

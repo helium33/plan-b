@@ -282,7 +282,7 @@ export const en = {
     chooseBank: 'Which bank?',
     bankRequired: 'Choose a bank so we can match your transfer.',
     creditHint:
-      'This order goes on the shop’s account. Our staff will confirm the balance with you separately — make sure the shop name above is filled in.',
+      'Enter your shop name. Credit requests require approval unless billed directly to a POS account.',
     shopNameRequiredForCredit: 'Enter the shop name above so we know whose account this is.',
 
     emptyTitle: 'No order yet · ဘောက်ချာ မရှိသေးပါ',
@@ -302,10 +302,10 @@ export const en = {
   /* ── Dispatch ────────────────────────────────────────────────────────────── */
 
   dispatch: {
-    title: 'Send the order · Order တင်ရန်',
+    title: 'Share draft · ဘောက်ချာမူကြမ်း မျှဝေရန်',
     hint: 'Opens your own Telegram or Viber with the order written out. Ref {{reference}}.',
     /** First line of the sent message. */
-    heading: '🕶 PLAN B WHOLESALE — ORDER',
+    heading: '🕶 PLAN B WHOLESALE — DRAFT',
     telegram: 'Send on Telegram',
     viber: 'Send on Viber',
     copy: 'Copy the order text',
