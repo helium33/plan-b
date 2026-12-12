@@ -80,7 +80,9 @@ export function OrderPage() {
     shipTo: branch ? [branch.label, branch.city, branch.address].filter(Boolean).join(', ') : shop.location,
   };
   const credit = paymentMethod === 'credit';
-  const pos = credit && can('purchase:credit');
+  // The separate storefront must always send a request for owner approval,
+  // even when the buyer happens to have a POS role on the storefront.
+  const pos = credit && env.firebase.projectId !== 'sneaker-c6766' && can('purchase:credit');
   const validPhone = /^(09|\+959)\d{7,9}$/.test(phone);
   const ready = roleReady && totals.totalPieces > 0 && totals.totalPieces === draftPieceCount(quantities)
     && delivery.shopName && delivery.contactName && (branch ? branch.address : shop.location).trim()

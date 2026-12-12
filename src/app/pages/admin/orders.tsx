@@ -5,6 +5,8 @@ import { toast } from 'sonner';
 import { Button } from '@/app/components/ui/button';
 import { db } from '@/lib/firebase';
 import { normalizeOrder, type OrderHistoryDoc } from '@/lib/firestore/orders';
+import { ApproveCredit } from '@/app/components/order/approve-credit';
+import { isWebCredit } from '@/app/components/order/pos-balance';
 import { formatKyat } from '@/lib/format';
 
 type InboxOrder = OrderHistoryDoc & { uid: string; received: string };
@@ -53,10 +55,10 @@ function Voucher({ order }: { order: InboxOrder }) {
       </ul>
       {order.discount ? <p>လျှော့ငွေ {formatKyat(order.discount)}</p> : null}
       <strong>စုစုပေါင်း {order.totalPieces} ခု · {formatKyat(order.subtotalKyat)}</strong>
-      <p>{order.paymentMethod === 'cod' ? 'ပစ္စည်းရောက်မှ ငွေရှင်းမည်'
+      {isWebCredit(order) ? <ApproveCredit id={order.id} /> : <p>{order.paymentMethod === 'cod' ? 'ပစ္စည်းရောက်မှ ငွေရှင်းမည်'
         : paid ? order.bank || 'KPay · ငွေလွှဲအမှတ် ' + order.transferRef
         : order.voucherId ? 'Credit စာရင်းဝင်ပြီး · ' + order.billedShop + ' · ပေးချေရန် ' + new Date(order.dueAtMs!).toLocaleDateString('en-GB')
-        : 'Credit ၇ ရက် လျှောက်ထားသည်။ POS စာရင်းမဝင်သေးပါ။'}</p>
+        : 'Credit ၇ ရက် လျှောက်ထားသည်။ POS စာရင်းမဝင်သေးပါ။'}</p>}
       {order.note && <p className="whitespace-pre-wrap">မှတ်ချက် · {order.note}</p>}
       {order.review === 'new' || order.review === 'seen' ? <>
         <p>ဈေးနှုန်း၊ အရေအတွက်နှင့် ငွေဝင်မှတ်တမ်းကို တိုက်စစ်ပါ။</p>

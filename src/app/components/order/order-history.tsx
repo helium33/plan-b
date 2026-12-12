@@ -25,9 +25,16 @@ import { ROUTES } from '@/app/config/navigation';
 import { useAuth } from '@/app/hooks/use-auth';
 import { useOrderStore } from '@/app/stores/order-store';
 import { watchOrders, type OrderHistoryDoc } from '@/lib/firestore/orders';
+import { isWebCredit, PosBalance, usePosBalances, type Balance } from './pos-balance';
 import { formatKyat } from '@/lib/format';
 
-function OrderRow({ order, onReorder }: { order: OrderHistoryDoc; onReorder: () => void }) {
+function OrderRow({ order, bill, loading, unavailable, onReorder }: {
+  order: OrderHistoryDoc;
+  bill?: Balance;
+  loading: boolean;
+  unavailable: boolean;
+  onReorder: () => void;
+}) {
   const { t, i18n } = useTranslation();
 
   const date = new Intl.DateTimeFormat(i18n.language === 'my' ? 'my-MM' : 'en-GB', {
@@ -65,8 +72,10 @@ function OrderRow({ order, onReorder }: { order: OrderHistoryDoc; onReorder: () 
         {order.review && <strong>{order.review === 'new' ? 'Admin မကြည့်ရသေးပါ' : 'Admin ကြည့်ပြီးပါပြီ'}</strong>}
         <p>{order.shipTo} · {order.phone}</p>
         {order.transferRef && <p>ငွေလွှဲအမှတ် {order.transferRef} · {order.review === 'paid' ? 'ငွေလက်ခံပြီး' : 'စစ်ဆေးဆဲ'}</p>}
-        {order.dueAtMs ? <p>Credit စာရင်းဝင်ပြီး · ပေးချေရန် {new Date(order.dueAtMs).toLocaleDateString('en-GB')}</p>
-          : order.paymentMethod === 'credit' && order.review && <p>Credit ၇ ရက် လျှောက်ထားသည် · စာရင်းမဝင်သေးပါ</p>}
+        {bill ? <PosBalance bill={bill} /> : order.dueAtMs ? <p>Credit စာရင်းဝင်ပြီး · ပေးချေရန် {new Date(order.dueAtMs).toLocaleDateString('en-GB')}</p>
+          : order.paymentMethod === 'credit' && order.review && <p>Credit ၇ ရက် လျှောက်ထားသည် · {isWebCredit(order) && unavailable
+            ? 'လက်ရှိ ငွေစာရင်း မစစ်နိုင်သေးပါ။'
+            : isWebCredit(order) && loading ? 'စစ်ဆေးနေသည်…' : 'Admin အတည်ပြုရန် စောင့်နေသည်။'}</p>}
         {order.review === 'called' && <p>Admin ဆက်သွယ်ပြီးပါပြီ။</p>}
         {order.review && <p>၃ ရက်အတွင်း ပို့ပေးပါမည်။ ကျေးဇူးတင်ပါသည်။ <a className="underline" href="tel:09777661886">Hotline 09777661886</a></p>}
       </div>
@@ -104,6 +113,9 @@ export function OrderHistoryDrawer() {
     setOrders(null);
     return watchOrders(user.uid, setOrders, () => setFailed(true));
   }, [open, user]);
+
+  const ids = open && orders ? orders.filter(isWebCredit).map(o => o.id) : [];
+  const { balances, error, refresh } = usePosBalances(ids, true);
 
   const reorder = (order: OrderHistoryDoc) => {
     replaceDraft(order.quantities);
@@ -163,11 +175,15 @@ export function OrderHistoryDrawer() {
               <span className="font-myanmar">{t('history.empty')}</span>
             </p>
           ) : (
-            <ul className="space-y-2">
-              {orders.map((order) => (
-                <OrderRow key={order.id} order={order} onReorder={() => reorder(order)} />
-              ))}
-            </ul>
+            <>
+              {!!ids.length && <Button type="button" className="mb-3 h-auto min-h-11 w-full whitespace-normal leading-6" variant="outline"
+                onClick={refresh} disabled={!balances && !error}>ချေပြီးငွေနှင့် လက်ကျန် ပြန်စစ်ရန်</Button>}
+              <ul className="space-y-2">
+                {orders.map((order) => (
+                  <OrderRow key={order.id} order={order} bill={balances?.[order.id]} loading={!balances} unavailable={!!error} onReorder={() => reorder(order)} />
+                ))}
+              </ul>
+            </>
           )}
         </div>
       </DrawerContent>

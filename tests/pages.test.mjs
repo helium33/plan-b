@@ -83,3 +83,14 @@ test('Missing D1 cannot silently send duplicate alerts', async t => {
   assert.equal((await order()).status, 503);
   assert.equal(sent.length, 0);
 });
+
+test('Cloudflare POS route is POST only, same-origin, authenticated and disabled without a POS key', async t => {
+  const { req } = await start(t);
+  assert.equal((await req('pos-credit')).status, 405);
+  assert.equal((await req('pos-credit', { method: 'POST' })).status, 401);
+  const headers = { Authorization: 'Bearer fake' };
+  assert.equal((await req('pos-credit', { method: 'POST', headers: { ...headers, Origin: 'https://elsewhere.test' } })).status, 403);
+  const result = await req('pos-credit', { method: 'POST', headers });
+  assert.equal(result.status, 503);
+  assert.deepEqual(await result.json(), { error: 'SETUP' });
+});

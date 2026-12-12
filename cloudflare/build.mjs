@@ -15,7 +15,10 @@ if (env.VITE_USE_SAMPLE_CATALOGUE === 'true' || env.VITE_USE_FIREBASE_EMULATORS 
 
 await viteBuild({
   build: { outDir },
-  define: { 'import.meta.env.VITE_ORDER_ALERT_PATH': JSON.stringify('/api/order-alert') },
+  define: {
+    'import.meta.env.VITE_ORDER_ALERT_PATH': JSON.stringify('/api/order-alert'),
+    'import.meta.env.VITE_POS_CREDIT_PATH': JSON.stringify('/api/pos-credit'),
+  },
 });
 // Pages advanced mode accepts a bundled ES module in both Git builds and direct uploads.
 await build({

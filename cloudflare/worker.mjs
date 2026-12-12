@@ -1,4 +1,5 @@
 import { deliver } from '../server/order-alert.mjs';
+import { handleCredit } from '../server/pos-credit.mjs';
 import { json } from '../server/push-api.mts';
 import key from '../server/push-key.mts';
 import subscribe from '../server/push-subscribe.mts';
@@ -25,9 +26,10 @@ export default {
     const { pathname, origin } = new URL(request.url);
     if (!pathname.startsWith('/api/')) return env.ASSETS.fetch(request);
     const alert = pathname === '/api/order-alert';
+    const credit = pathname === '/api/pos-credit';
     const handler = routes.get(request.method + ' ' + pathname);
-    if (alert && request.method !== 'POST') return json({ error: 'POST required' }, 405);
-    if (!alert && !handler) return json({ error: 'unknown route' }, 404);
+    if ((alert || credit) && request.method !== 'POST') return json({ error: 'POST required' }, 405);
+    if (!alert && !credit && !handler) return json({ error: 'unknown route' }, 404);
     if (request.headers.has('Origin') && request.headers.get('Origin') !== origin) {
       return json({ error: 'origin mismatch' }, 403);
     }
@@ -38,6 +40,7 @@ export default {
     if (!env.PLAN_B) return json({ error: 'Missing PLAN_B D1 binding' }, 503);
     try {
       const store = await openStore(env.PLAN_B);
+      if (credit) return await handleCredit(request, projectId, env, store);
       if (alert) {
         if (!await store.allowAlert(request.headers.get('CF-Connecting-IP') || 'local')) {
           return new Response(null, { status: 429 });
