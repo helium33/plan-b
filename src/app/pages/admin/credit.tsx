@@ -10,6 +10,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { CreditHistory } from '@/app/components/admin/credit-history';
+import { PaymentRemindersPanel } from '@/app/components/admin/payment-reminders-panel';
 import { CreditShopPicker } from '@/app/components/admin/credit-shop-picker';
 import { CreditVoucherPanel } from '@/app/components/admin/credit-voucher-panel';
 import { useDocumentTitle } from '@/app/hooks/use-document-title';
@@ -68,6 +69,8 @@ export function AdminCreditPage() {
         </h2>
         <p className="mt-0.5 text-[0.78rem] text-muted-foreground">{t('credit.pageHint')}</p>
       </div>
+
+      <PaymentRemindersPanel />
 
       <CreditShopPicker
         shops={shops}

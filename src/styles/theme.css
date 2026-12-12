@@ -84,18 +84,6 @@
   --sidebar-accent-foreground: oklch(0.279 0.019 262.9);
   --sidebar-border: oklch(0.928 0.006 264.5);
   --sidebar-ring: var(--brand-600);
-
-  /* Credit meters. The fill carries severity; each track is a lighter step of
-     its own fill's ramp, so a ring's state reads across the whole circle.
-     Warning and critical are fixed status colours, not themed — and never
-     shown alone: every ring prints its figure and a labelled state beside it
-     (amber on white is under 3:1 by design; the label is the mitigation). */
-  --meter-ok: var(--brand-600);
-  --meter-ok-track: var(--brand-100);
-  --meter-warn: #fab219;
-  --meter-warn-track: #fdefcf;
-  --meter-crit: #d03b3b;
-  --meter-crit-track: #f7dada;
 }
 
 .dark {
@@ -143,11 +131,6 @@
   --sidebar-accent-foreground: oklch(0.971 0.003 220.4);
   --sidebar-border: oklch(0.303 0.018 220.4);
   --sidebar-ring: var(--brand-400);
-
-  --meter-ok: var(--brand-400);
-  --meter-ok-track: var(--brand-900);
-  --meter-warn-track: #45381a;
-  --meter-crit-track: #4b2324;
 }
 
 @theme inline {
@@ -299,77 +282,6 @@
 }
 
 /**
- * Walkthrough scene animations.
- *
- * Defined here rather than inline so the three SVG scenes in
- * `components/onboarding/step-scenes.tsx` share one set of keyframes, and so the
- * reduced-motion rule in @layer base can neutralise them along with everything
- * else — the scenes apply these through Tailwind's `motion-safe:` variant, and
- * this is the belt to that braces.
- */
-@keyframes pbwRow {
-  0%,
-  100% {
-    opacity: 0.45;
-    transform: translateX(0);
-  }
-  30%,
-  70% {
-    opacity: 1;
-    transform: translateX(-3px);
-  }
-}
-
-@keyframes pbwSlideIn {
-  0%,
-  15% {
-    opacity: 0;
-    transform: translateX(14px);
-  }
-  35%,
-  100% {
-    opacity: 1;
-    transform: translateX(0);
-  }
-}
-
-@keyframes pbwFly {
-  0% {
-    opacity: 0;
-    transform: translate(0, 0) rotate(-8deg);
-  }
-  12% {
-    opacity: 1;
-  }
-  70% {
-    opacity: 1;
-    transform: translate(122px, -46px) rotate(-14deg);
-  }
-  85%,
-  100% {
-    opacity: 0;
-    transform: translate(140px, -50px) rotate(-14deg);
-  }
-}
-
-@keyframes pbwPop {
-  0%,
-  60% {
-    opacity: 0;
-    transform: scale(0.4);
-  }
-  75% {
-    opacity: 1;
-    transform: scale(1.12);
-  }
-  85%,
-  100% {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-
-/**
  * Splash screen.
  *
  * `pbwSplashDrop` is the logo's entrance: it falls in, overshoots, and settles —
@@ -408,6 +320,60 @@
   100% {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+/*
+ * The greeting animations around the logo (`brand-greeting.tsx`):
+ *   - `pbwHalo`   a soft ring that breathes out from behind the logo;
+ *   - `pbwShine`  a band of light that sweeps once across the plate;
+ *   - `pbwWordIn` each word of the greeting arriving from a slight blur;
+ *   - `pbwBow`    the goodbye: the logo dips once, like a nod, and rises.
+ * All run only under `motion-safe:`.
+ */
+@keyframes pbwHalo {
+  0% {
+    opacity: 0.55;
+    transform: scale(0.85);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.6);
+  }
+}
+
+@keyframes pbwShine {
+  0% {
+    transform: translateX(-120%) skewX(-18deg);
+  }
+  100% {
+    transform: translateX(420%) skewX(-18deg);
+  }
+}
+
+@keyframes pbwWordIn {
+  0% {
+    opacity: 0;
+    filter: blur(6px);
+    transform: translateY(8px);
+  }
+  100% {
+    opacity: 1;
+    filter: blur(0);
+    transform: translateY(0);
+  }
+}
+
+@keyframes pbwBow {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0);
+  }
+  35% {
+    transform: translateY(8%) rotate(-4deg);
+  }
+  65% {
+    transform: translateY(-2%) rotate(2deg);
   }
 }
 

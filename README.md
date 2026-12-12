@@ -37,3 +37,34 @@
   credit dashboard (`/credit`) and its own orders; a **sales rep** also chooses
   among their assigned shops and processes returns; an **admin** sees everything.
   Costs never reach a shop's device — the rules keep POS `products` staff-only.
+
+  ## Notifications on the installed app
+
+  The site is installable (`public/manifest.webmanifest`; on an iPhone, Share →
+  Add to Home Screen) and sends standard Web Push notifications:
+
+  - **New frames** — when frames are added (an upload in Admin, or the POS
+    catalogue sync), every device that turned notifications on is told, in its
+    own language, with a tap through to the frame. The app pings
+    `POST /api/push/check` straight after adding frames, and a scheduled
+    function runs the same check every ten minutes; each frame is announced once.
+  - **Announcements** — Admin → Frames → *Send a notification*, for anything
+    else (a promotion, a holiday closing). Catalogue admins only; the function
+    verifies the sender's Firebase ID token.
+
+  - **Payment-due reminders** — every day at 09:00 Yangon time, a shop's own
+    devices are reminded 3 days and 1 day before a voucher is due, on the day,
+    the day after, and weekly while it stays unpaid; a sales rep's devices get
+    one collections summary for their shops. A device is linked to the account
+    it was signed in with (verified ID token), and unlinked on sign-out. The
+    job reads vouchers with a Google service-account key the owner uploads in
+    Admin → Credit → *Payment reminders* (a "Cloud Datastore Viewer" key is all
+    it needs; it is kept in Netlify Blobs, never in the repo). A
+    `FIREBASE_SERVICE_ACCOUNT` environment variable works too.
+
+  People switch it on from the account page (person icon) or the one-time
+  prompt. Everything runs on Netlify: functions in `netlify/functions/push-*`,
+  subscriptions and the VAPID key pair in Netlify Blobs (store `push` — the
+  private key is generated there and never leaves it). The only setting is the
+  Firebase project id, read from `FIREBASE_PROJECT_ID` or `VITE_FIREBASE_PROJECT_ID`
+  in the site's environment variables.

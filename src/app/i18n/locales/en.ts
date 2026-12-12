@@ -13,12 +13,12 @@
  */
 export const en = {
   brand: {
-    name: 'Plan B Wholesale',
+    name: 'Plan B Vision',
     tagline: 'Optical frames, by the dozen',
   },
 
   app: {
-    name: 'Plan B Wholesale',
+    name: 'Plan B Vision',
     tagline: 'Optical · Trade orders',
   },
 
@@ -101,7 +101,7 @@ export const en = {
 
   onboarding: {
     title: 'How to order',
-    subtitle: 'Three steps, about a minute.',
+    subtitle: 'A spoken guide in Burmese, about 70 seconds.',
     start: 'Start ordering',
     next: 'Next',
     /** Both languages, deliberately — this is the escape hatch. */
@@ -129,6 +129,9 @@ export const en = {
   /* ── Catalogue ───────────────────────────────────────────────────────────── */
 
   catalog: {
+    seriesLabel: 'Brand',
+    allSeries: 'All brands ({{total}})',
+    clearSeries: 'Show all brands',
     all: 'All · အားလုံး',
     filterCategory: 'Who it is for · ဘယ်သူ့အတွက်',
     filterMaterial: 'Material · ပစ္စည်း',
@@ -175,11 +178,11 @@ export const en = {
     showing: 'Showing {{shown}} of {{total}} models',
 
     modelLabel: 'Model',
-    buyNow: 'Buy now',
     chooseColour: 'Choose a colour',
     selectColour: 'Select',
     unitPrice: 'Price',
     doneAdding: 'View the cart',
+    inCart: 'In the cart',
     bestSellerBadge: 'Best seller',
     includesCase: 'Includes case',
 
@@ -361,6 +364,20 @@ export const en = {
   },
 
   admin: {
+    edit: {
+      action: 'Edit',
+      addPhotos: 'Add photos',
+      heading: 'Editing {{code}}',
+      note: 'Change anything below and save. Photos already saved stay unless you remove them.',
+      posNote:
+        'This frame comes from the POS. Add photos, a name and a description here — price, colours and stock keep following the POS.',
+      variantsNote: 'Add photos to any colour. New photos go after the ones already saved.',
+      savedPhotos_one: '{{count}} saved photo',
+      savedPhotos_other: '{{count}} saved photos',
+      removePhoto: 'Remove photo {{number}} of {{code}}',
+      backToFrames: 'Back to frames',
+      notFound: 'That frame no longer exists.',
+    },
     title: 'Catalogue admin',
     subtitle: 'Upload frames, manage what buyers can see.',
     tabs: { upload: 'Upload', frames: 'Frames', credit: 'Credit', seed: 'Sample data' },
@@ -476,15 +493,14 @@ export const en = {
     noFramesBody: 'Use the Upload tab, or seed the sample catalogue to try the app.',
 
     posLink: {
-      title: 'Link catalogue to POS stock',
-      body: 'Shops can order a frame on credit only once it is linked to its POS product. Matches by model number; safe to run again.',
-      action: 'Link now',
-      needsPosAdmin: 'Needs a POS ADMIN account (npm run set-role in the POS repo).',
-      failed: 'Linking failed. Check that this account can read POS products.',
-      linked_one: '{{count}} frame linked',
-      linked_other: '{{count}} frames linked',
-      missing: 'Not found in POS: {{codes}}',
-      ambiguous: 'More than one POS product — link by hand: {{codes}}',
+      title: 'Sync with the POS',
+      body: 'Adds every POS frame to this catalogue and links it to POS stock. Runs by itself when a POS admin opens the catalogue; press to run it now.',
+      action: 'Sync now',
+      needsPosAdmin: 'This account cannot read POS products. It needs the POS ADMIN role (npm run set-role in the POS repo).',
+      result: '{{added}} added · {{updated}} updated · {{linked}} linked',
+      synced_one: '{{count}} frame updated from the POS',
+      synced_other: '{{count}} frames updated from the POS',
+      ambiguous: 'More than one catalogue entry for: {{codes}} — tidy these by hand',
     },
     frameCount: '{{total}} frames, {{published}} visible to buyers',
     hidden: 'Hidden',
@@ -591,14 +607,78 @@ export const en = {
     shop: 'Shop',
   },
 
+  /* ── The one-frame-per-screen catalogue ─────────────────────────────────── */
+
+  swiper: {
+    addToCart: 'Add to cart',
+    carousel: 'frame viewer',
+    label: 'Frames, one at a time — swipe up for the next',
+    slide: 'frame',
+    position: '{{current}} of {{total}}: {{name}}',
+    newBadge: 'New',
+    colours: 'Colours',
+    previous: 'Previous frame',
+    next: 'Next frame',
+    hint: 'Swipe up for more',
+  },
+
+  /* ── Notifications on this device ──────────────────────────────────────── */
+
+  notify: {
+    title: 'Notifications',
+    body: 'Get a notification on this phone when new frames arrive, when a payment is due, and when the shop has news.',
+    on: 'On for this device',
+    turnOn: 'Turn on notifications',
+    turnOff: 'Turn off',
+    blocked:
+      'Notifications are blocked for this site. Allow them in your browser or phone settings, then come back.',
+    unsupported: 'This browser cannot show notifications. Open the site in Chrome, or install the app.',
+    iosInstall:
+      'On an iPhone, add the app to your Home Screen first: tap Share, then “Add to Home Screen”. Open it from the Home Screen and turn notifications on here.',
+    install: 'Install the app',
+    installHint: 'Puts Plan B Vision on your home screen, like any other app.',
+    failed: 'Could not turn notifications on. Check your connection and try again.',
+    enabled: 'Notifications are on. We will tell you when new frames arrive.',
+    prompt: 'Get a notification when new frames arrive?',
+    promptInstall: 'Add the app to your Home Screen to get notifications about new frames.',
+    promptAction: 'Turn on',
+    promptHow: 'How',
+    reminders: {
+      title: 'Payment reminders',
+      body: 'Every morning at 9:00, shops are reminded 3 days and 1 day before a voucher is due, on the day, and when it is late; sales reps get one summary for their shops. It needs a read-only key to see the vouchers.',
+      on: 'On — reading with {{account}}',
+      off: 'Off — no key yet.',
+      step1: 'In Google Cloud Console (project form-data-get), open IAM & Admin → Service accounts → Create service account.',
+      step2: 'Give it the role “Cloud Datastore Viewer” — read only, nothing else.',
+      step3: 'Open it → Keys → Add key → Create new key → JSON. A file downloads.',
+      step4: 'Choose that file below. It is checked and kept on the server. Never paste it into a chat.',
+      chooseKey: 'Choose key file (.json)',
+      keySaved: 'Key saved. Payment reminders are on.',
+      keyRejected: 'That file is not a working key for this project.',
+      removeKey: 'Remove key',
+      runNow: 'Send today’s reminders now',
+      ran: 'Sent {{shops}} shop reminders and {{digests}} rep summaries.',
+      lastRun: 'Last run {{when}}: {{shops}} shop reminders, {{digests}} rep summaries.',
+      ownerOnly: 'Only the owner (a POS admin) can change this.',
+      failed: 'Could not reach the reminder service. Try again.',
+    },
+    broadcast: {
+      title: 'Send a notification',
+      body: 'Goes to every phone that turned notifications on — new stock, a promotion, a holiday closing.',
+      titleLabel: 'Title',
+      messageLabel: 'Message',
+      send: 'Send to all',
+      sent_one: 'Sent to {{count}} device.',
+      sent_other: 'Sent to {{count}} devices.',
+      failed: 'Could not send. Check your connection and that you are signed in as an admin.',
+    },
+  },
 
   /* ── The shop's credit account (shared with the POS) ────────────────────── */
 
   account: {
     title: 'Credit account · အကြွေးစာရင်း',
     openDashboard: 'My credit account',
-    available: 'Available to order on credit',
-    noLimit: 'No limit set',
     loadFailed: 'Could not load this account. Check your connection and try again.',
     missing: 'This shop could not be found. Ask the office to check your account.',
     noAccountTitle: 'No credit account on this login',
@@ -615,57 +695,52 @@ export const en = {
       'The office has put this account on hold. New credit orders are paused — please contact the office.',
     lockedOverdue:
       '{{amount}} is past the 14-day term. Credit orders resume as soon as it is paid.',
-    reminderSoon_one: 'Payment due in {{count}} day: {{amount}}',
-    reminderSoon_other: 'Payment due in {{count}} days: {{amount}}',
-    reminderToday: 'Payment due today: {{amount}}',
-    reminderOverdue_one: '{{amount}} is {{count}} day overdue',
-    reminderOverdue_other: '{{amount}} is {{count}} days overdue',
 
-    limit: 'Monthly credit limit',
-    usedCredit: 'Used credit',
-    remaining: 'Remaining balance',
-
-    used: {
-      title: 'Credit used',
-      caption: 'of limit used',
-      label: '{{pct}}% of the credit limit used',
+    card: {
+      title: 'What you owe',
+      leftToPay: 'Left to pay',
+      paid: 'Paid so far',
+      lastDay: 'Last day to pay',
+      forVoucher: 'Voucher {{voucherNo}}',
+      forVouchers: '{{count}} unpaid vouchers',
+      nothingOwed: 'Nothing to pay',
+      canOrder: 'You can order on credit.',
+      daysLeft_one: '{{count}} day left',
+      daysLeft_other: '{{count}} days left',
+      dueToday: 'Due today',
+      daysLate_one: '{{count}} day late',
+      daysLate_other: '{{count}} days late',
+      rule: 'Pay each voucher within 14 days. You can order on credit again once the last voucher is paid in full.',
     },
 
-    term: {
-      title: 'Next payment',
-      nothingOwed: 'Nothing owed',
-      overdueCaption_one: 'day overdue',
-      overdueCaption_other: 'days overdue',
-      dueToday: 'due today',
-      daysLeftCaption_one: 'day left',
-      daysLeftCaption_other: 'days left',
-      label: '{{elapsed}} of {{term}} days of the payment term used',
-      dueDate: 'Due date',
-      amount: 'Amount',
-      voucher: 'Voucher',
-    },
-
-    loyalty: {
-      title: 'On-time payments',
-      caption: 'on time',
-      label: '{{pct}}% of recent bills paid on time',
-      noHistory: 'Pay your first bill within 14 days to start your score.',
-      summary: '{{onTime}} of {{considered}} recent bills paid on time',
-      couponReady: '{{pct}}% off your next order',
-      couponSpent: 'Coupon used. Pay your next bill on time to earn another {{pct}}% off.',
-      howToEarn:
-        'Pay every bill within 14 days — your last {{window}} all on time — and your next order gets {{pct}}% off.',
-    },
-
-    open: {
-      title: 'Open vouchers',
-      empty: 'Nothing owed right now.',
-      voucher: 'Voucher',
-      issued: 'Issued',
-      due: 'Due',
-      balance: 'Balance',
-      overdueBy_one: '{{count}} day late',
-      overdueBy_other: '{{count}} days late',
+    vouchers: {
+      title: 'Your vouchers',
+      empty: 'No vouchers yet.',
+      paid: 'Paid',
+      toPay: '{{amount}} to pay',
+      late: 'Late',
+      cancelled: 'Cancelled',
+      pieces_one: '{{count}} pc',
+      pieces_other: '{{count}} pcs',
+      openDetail: 'Open voucher {{voucherNo}}',
+      detail: {
+        issued: 'Date',
+        due: 'Pay by',
+        status: 'Status',
+        item: 'Item',
+        qty: 'Qty',
+        amount: 'Amount',
+        subtotal: 'Subtotal',
+        discount: 'Discount',
+        total: 'Total',
+        paid: 'Paid',
+        returned: 'Credited for returns',
+        balance: 'Left to pay',
+        close: 'Close',
+        fromWeb: 'Ordered online',
+        fromOffice: 'From the office',
+        noItems: 'No item details on this voucher.',
+      },
     },
 
     picker: {
@@ -681,8 +756,6 @@ export const en = {
       title: 'Order on credit · အကြွေးဖြင့် မှာယူရန်',
       chooseShopFirst: 'Choose which shop this order is for.',
       chooseShopAction: 'Choose a shop',
-      subtotal: 'Subtotal',
-      coupon: 'On-time coupon ({{pct}}%)',
       total: 'Total on credit',
       availableAfter: 'Credit left after this order',
       dueBy: 'Pay by',
@@ -703,6 +776,8 @@ export const en = {
         OUT_OF_STOCK: 'Not enough stock: {{lines}} (in stock / asked).',
         MANUAL_HOLD: 'This account is on hold. Contact the office.',
         OVERDUE_LOCK: 'A bill is past the 14-day term. Pay it to order on credit again.',
+        UNPAID_PREVIOUS:
+          'Voucher {{voucherNo}} still has {{amount}} to pay. Pay it in full first, then you can order on credit again.',
         OVER_LIMIT: 'This order would take the balance to {{projected}}, over the {{limit}} limit.',
         READ_FAILED: 'Could not check stock and credit. Check your connection and try again.',
         WRITE_FAILED:

@@ -24,6 +24,7 @@ import type { User } from 'firebase/auth';
 import { recordSignIn } from '@/lib/firestore/users';
 import { asPosRole } from '@/lib/pos/schema';
 import { NO_CLAIMS, useAuthStore } from '@/app/stores/auth-store';
+import { syncPushIdentity } from '@/lib/push';
 
 /**
  * Reads the role and shop off the ID token — the values the rules check.
@@ -85,6 +86,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       unsubscribe = onAuthStateChanged(auth, (user) => {
         if (!user) {
+          // Signed out: this device stops being that account's for reminders.
+          if (recordedUid !== null) void syncPushIdentity();
           recordedUid = null;
           setSession(null);
           return;
@@ -104,6 +107,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (recordedUid !== user.uid) {
           recordedUid = user.uid;
           void recordSignIn(session);
+          // Signed in: payment reminders for this account reach this device.
+          void syncPushIdentity();
         }
       });
     })();
