@@ -39,7 +39,7 @@ function encode(value) {
 export async function readOrder(id, token) {
   const path = root(STORE) + '/webOrders/' + id;
   const res = await fetch(api + path, {
-    headers: { Authorization: 'Bearer ' + token }, redirect: 'error', signal: AbortSignal.timeout(6000),
+    headers: { Authorization: 'Bearer ' + token }, redirect: 'manual', signal: AbortSignal.timeout(6000),
   });
   if (!res.ok) throw new CreditError('ORDER_ACCESS', res.status >= 500 ? 503 : 403);
   const doc = await res.json();
@@ -52,7 +52,7 @@ export function posDatabase(token) {
   async function call(suffix, data) {
     const response = await fetch(api + base + suffix, {
       method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
-      body: JSON.stringify(data), redirect: 'error', signal: AbortSignal.timeout(8000),
+      body: JSON.stringify(data), redirect: 'manual', signal: AbortSignal.timeout(8000),
     });
     if (response.status === 409 || response.status === 412) throw new CreditError('CHANGED');
     if (response.status === 403) throw new CreditError('POS_ACCESS', 503);

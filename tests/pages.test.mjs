@@ -94,3 +94,38 @@ test('Cloudflare POS route is POST only, same-origin, authenticated and disabled
   assert.equal(result.status, 503);
   assert.deepEqual(await result.json(), { error: 'SETUP' });
 });
+
+test('Workers can read orders and POS documents without following redirects or mixing credentials', async t => {
+  const { outputFiles } = await build({
+    stdin: {
+      resolveDir: process.cwd(),
+      contents: `
+        import { readOrder, posDatabase } from './server/pos-firestore.mjs';
+        export default { async fetch() {
+          const order = await readOrder('PBW-AA23-1-2', 'owner');
+          const links = await posDatabase('pos').get(['planBWebOrders/PBW-AA23-1-2']);
+          return Response.json({ uid: order.uid, found: links.size });
+        } };
+      `,
+    },
+    write: false, target: 'es2022', format: 'esm', bundle: true,
+  });
+  const mf = new Miniflare({
+    modules: true, script: outputFiles[0].text, compatibilityDate: '2026-03-01',
+    async outboundService(request) {
+      const { hostname, pathname } = new URL(request.url);
+      assert.equal(hostname, 'firestore.googleapis.com');
+      if (request.method === 'GET') {
+        assert.match(pathname, /^\/v1\/projects\/sneaker-c6766\//);
+        assert.equal(request.headers.get('Authorization'), 'Bearer owner');
+        return Response.json({ name: pathname.slice(4), fields: { uid: { stringValue: 'buyer' } } });
+      }
+      assert.match(pathname, /^\/v1\/projects\/form-data-get\//);
+      assert.equal(request.headers.get('Authorization'), 'Bearer pos');
+      const { documents } = await request.json();
+      return Response.json([{ missing: documents[0] }]);
+    },
+  });
+  t.after(() => mf.dispose());
+  assert.deepEqual(await (await mf.dispatchFetch(site)).json(), { uid: 'buyer', found: 0 });
+});
