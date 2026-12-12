@@ -1,6 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { notice } = require('../netlify/lib/order-notice.cjs');
+const { notice } = require('../server/order-notice.cjs');
 for (const [method, voucherId, status] of [
   ['cod', null, 'ပစ္စည်းရောက်မှ ငွေရှင်းမည်'],
   ['bank-transfer', null, 'ဘဏ်ငွေလွှဲ'],

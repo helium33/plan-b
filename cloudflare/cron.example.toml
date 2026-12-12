@@ -1,0 +1,12 @@
+name = "plan-b-reminders"
+main = "schedules.mjs"
+compatibility_date = "2026-03-01"
+workers_dev = false
+[triggers]
+crons = ["*/10 * * * *", "30 2 * * *"]
+[vars]
+VITE_FIREBASE_PROJECT_ID = "sneaker-c6766"
+[[d1_databases]]
+binding = "PLAN_B"
+database_name = "plan-b-notifications"
+database_id = "REPLACE_WITH_THE_PAGES_D1_DATABASE_ID"

@@ -2,7 +2,7 @@
  * Send a notification to every device that turned them on.
  *
  * For the shop's own news — new stock, a promotion, a holiday closing. New
- * frames are announced on their own (see `netlify/lib/push-core.mts`); this
+ * frames are announced on their own (see `server/push-core.mts`); this
  * is for everything else. The server checks the sender is a catalogue admin
  * from their signed-in token, so this form is courtesy, not the lock.
  */

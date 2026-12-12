@@ -12,7 +12,7 @@
  *
  * ── Reading the vouchers ───────────────────────────────────────────────────
  * Vouchers are private, so this reads them with a Google service account: the
- * key an owner uploads from Admin → Credit (kept in Netlify Blobs), or the
+ * key an owner uploads from Admin → Credit (kept in server storage), or the
  * `FIREBASE_SERVICE_ACCOUNT` environment variable. A key with only "Cloud
  * Datastore Viewer" is enough, and is the one to give it: it can read, and
  * nothing else.
@@ -21,9 +21,9 @@
  * Due dates are calendar days in Myanmar time, as the POS counts them, so the
  * day arithmetic here is done in UTC+6:30, whatever the server's clock zone.
  */
-import { createSign } from 'node:crypto';
+import { importPKCS8, SignJWT } from 'jose';
 
-import webpush from 'web-push';
+import * as webpush from './web-push.mts';
 
 import { VAPID_SUBJECT, getVapid, type Lang, type Notice, type PushStore } from './push-core.mts';
 
@@ -84,25 +84,20 @@ export async function removeServiceAccount(store: PushStore): Promise<void> {
 /** An OAuth token for Firestore, from the service account's signed assertion. */
 export async function accessToken(account: ServiceAccount): Promise<string> {
   const now = Math.floor(Date.now() / 1000);
-  const part = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url');
-  const unsigned =
-    part({ alg: 'RS256', typ: 'JWT', ...(account.private_key_id ? { kid: account.private_key_id } : {}) }) +
-    '.' +
-    part({
-      iss: account.client_email,
-      scope: 'https://www.googleapis.com/auth/datastore',
-      aud: 'https://oauth2.googleapis.com/token',
-      iat: now,
-      exp: now + 3600,
-    });
-  const signature = createSign('RSA-SHA256').update(unsigned).sign(account.private_key).toString('base64url');
+  const assertion = await new SignJWT({ scope: 'https://www.googleapis.com/auth/datastore' })
+    .setProtectedHeader({ alg: 'RS256', typ: 'JWT', kid: account.private_key_id })
+    .setIssuer(account.client_email)
+    .setAudience('https://oauth2.googleapis.com/token')
+    .setIssuedAt(now)
+    .setExpirationTime(now + 3600)
+    .sign(await importPKCS8(account.private_key, 'RS256'));
 
   const response = await fetch('https://oauth2.googleapis.com/token', {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({
       grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
-      assertion: `${unsigned}.${signature}`,
+      assertion,
     }),
   });
   if (!response.ok) throw new Error(`Google refused the key (${response.status})`);
@@ -410,7 +405,7 @@ export async function runDailyReminders(
   store: PushStore,
   projectId: string,
   envKey?: string,
-  send: typeof webpush.sendNotification = webpush.sendNotification.bind(webpush),
+  send: typeof webpush.sendNotification = webpush.sendNotification,
 ): Promise<DailyRun> {
   const account = await loadServiceAccount(store, projectId, envKey);
   if (!account) return { status: 'no-key' };

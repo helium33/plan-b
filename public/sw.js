@@ -2,7 +2,7 @@
  * The web app's service worker: notifications, and nothing else.
  *
  * ── Push ───────────────────────────────────────────────────────────────────
- * The functions in netlify/functions/push-* send a small JSON notice
+ * The functions in server/push-* send a small JSON notice
  * ({ title, body, url, tag }). It is shown as a notification, and a tap opens
  * the app at `url` — focusing a window that is already open rather than
  * starting a second one.

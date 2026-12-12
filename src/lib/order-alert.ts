@@ -8,7 +8,7 @@ export async function notifyOrder(id: string, uid: string) {
     if (auth.currentUser?.uid !== uid) return;
     const token = await auth.currentUser.getIdToken();
     for (let attempt = 0; attempt < 2; attempt++) {
-      const response = await fetch('/.netlify/functions/order-alert', {
+      const response = await fetch(import.meta.env.VITE_ORDER_ALERT_PATH ?? '/.netlify/functions/order-alert', {
         method: 'POST', keepalive: true,
         headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
         body: JSON.stringify({ id, uid }),

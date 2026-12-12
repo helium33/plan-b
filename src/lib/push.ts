@@ -2,7 +2,7 @@
  * Notifications, from the browser's side.
  *
  * The service worker (`public/sw.js`) shows what arrives; the functions under
- * `netlify/functions/push-*` decide what to send — a notice when new frames
+ * `server/push-*` decide what to send — a notice when new frames
  * are added, and announcements from the shop. This module only asks the
  * browser for permission, subscribes, and tells the server where to send.
  *

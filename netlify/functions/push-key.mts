@@ -1,15 +1,6 @@
-/**
- * GET /api/push/key — the public half of the VAPID key, which a browser needs
- * to subscribe. The pair is made on the first call and kept in Blobs.
- */
 import type { Config } from '@netlify/functions';
+import handle from '../../server/push-key.mts';
+import { pushContext } from '../lib/store.mts';
 
-import { getVapid } from '../lib/push-core.mts';
-import { json, pushStore } from '../lib/store.mts';
-
-export default async () => {
-  const { publicKey } = await getVapid(pushStore());
-  return json({ publicKey });
-};
-
+export default (request: Request) => handle(request, pushContext());
 export const config: Config = { path: '/api/push/key', method: 'GET' };

@@ -38,3 +38,8 @@ yarn-error.log*
 
 # Local Netlify folder
 .netlify
+
+# Cloudflare local state and runtime secrets
+.wrangler/
+.dev.vars*
+cloudflare/cron.local.toml

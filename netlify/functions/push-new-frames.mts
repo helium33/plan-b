@@ -4,7 +4,7 @@
  */
 import type { Config } from '@netlify/functions';
 
-import { checkNewFrames, fetchRecentFrames } from '../lib/push-core.mts';
+import { checkNewFrames, fetchRecentFrames } from '../../server/push-core.mts';
 import { firebaseProject, pushStore } from '../lib/store.mts';
 
 export default async () => {

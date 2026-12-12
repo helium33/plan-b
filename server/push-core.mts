@@ -10,7 +10,7 @@
  * both. No Firebase Messaging, no third-party account, nothing to configure.
  *
  * ── Where things live ───────────────────────────────────────────────────────
- * Netlify Blobs, store `push`:
+ * Netlify Blobs or Cloudflare D1:
  *   vapid               the VAPID key pair — made on first use, never leaves here
  *   subs/<hash>         one subscription each, with the reader's language
  *   state/frames        the newest frame already announced (`createdAtMs`)
@@ -26,9 +26,10 @@
  * only sets the marker: a catalogue of hundreds must not arrive as "370 new
  * frames".
  */
-import { createHash, X509Certificate, createVerify } from 'node:crypto';
+import { decodeProtectedHeader, importX509, jwtVerify } from 'jose';
 
-import webpush, { type PushSubscription } from 'web-push';
+import * as webpush from './web-push.mts';
+import type { PushSubscription } from './web-push.mts';
 
 /* ── Storage ───────────────────────────────────────────────────────────────── */
 
@@ -54,7 +55,7 @@ type StoredSubscription = {
 type Vapid = { publicKey: string; privateKey: string };
 
 /** Who the push services may contact about our traffic. */
-export const VAPID_SUBJECT = 'https://plan-b-vision-b2b.netlify.app';
+export const VAPID_SUBJECT = 'mailto:kyawwinhtun564@gmail.com';
 
 /** Keeps a flood of fake subscriptions from turning one send into hours of work. */
 const MAX_SUBSCRIPTIONS = 5000;
@@ -63,7 +64,7 @@ export async function getVapid(store: PushStore): Promise<Vapid> {
   const existing = (await store.get('vapid', { type: 'json' })) as Vapid | null;
   if (existing?.publicKey && existing?.privateKey) return existing;
 
-  await store.setJSON('vapid', webpush.generateVAPIDKeys());
+  await store.setJSON('vapid', await webpush.generateVAPIDKeys());
   // Read back rather than trusting our own copy: if two first calls raced,
   // everyone ends up on whichever pair was written last.
   return (await store.get('vapid', { type: 'json' })) as Vapid;
@@ -81,8 +82,9 @@ const PUSH_HOSTS = [
 ];
 const PUSH_HOST_SUFFIXES = ['.push.apple.com', '.notify.windows.com'];
 
-function subscriptionKey(endpoint: string): string {
-  return `subs/${createHash('sha256').update(endpoint).digest('hex').slice(0, 40)}`;
+async function subscriptionKey(endpoint: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(endpoint));
+  return 'subs/' + Array.from(new Uint8Array(digest, 0, 20), b => b.toString(16).padStart(2, '0')).join('');
 }
 
 /** Returns the subscription in canonical form, or `null` when it is not one. */
@@ -100,7 +102,7 @@ export function parseSubscription(value: unknown): PushSubscription | null {
   const host = url.hostname;
   const knownHost =
     PUSH_HOSTS.includes(host) || PUSH_HOST_SUFFIXES.some((suffix) => host.endsWith(suffix));
-  if (url.protocol !== 'https:' || !knownHost) return null;
+  if (url.protocol !== 'https:' || url.port || url.username || url.password || !knownHost) return null;
 
   const p256dh = keys?.p256dh;
   const auth = keys?.auth;
@@ -123,7 +125,7 @@ export async function saveSubscription(
   lang: Lang,
   identity: Identity | null = null,
 ): Promise<'saved' | 'full'> {
-  const key = subscriptionKey(subscription.endpoint);
+  const key = await subscriptionKey(subscription.endpoint);
   const known = await store.get(key, { type: 'json' });
   if (!known) {
     const { blobs } = await store.list({ prefix: 'subs/' });
@@ -140,7 +142,7 @@ export async function saveSubscription(
 }
 
 export async function removeSubscription(store: PushStore, endpoint: string): Promise<void> {
-  await store.delete(subscriptionKey(endpoint));
+  await store.delete(await subscriptionKey(endpoint));
 }
 
 /* ── Sending ───────────────────────────────────────────────────────────────── */
@@ -163,7 +165,7 @@ export type SendReport = { sent: number; removed: number; failed: number };
 export async function sendToAll(
   store: PushStore,
   noticeFor: (lang: Lang) => Notice,
-  send: typeof webpush.sendNotification = webpush.sendNotification.bind(webpush),
+  send: typeof webpush.sendNotification = webpush.sendNotification,
 ): Promise<SendReport> {
   const vapid = await getVapid(store);
   const { blobs } = await store.list({ prefix: 'subs/' });
@@ -219,7 +221,7 @@ export async function sendOne(
   store: PushStore,
   subscription: PushSubscription,
   notice: Notice,
-  send: typeof webpush.sendNotification = webpush.sendNotification.bind(webpush),
+  send: typeof webpush.sendNotification = webpush.sendNotification,
 ): Promise<boolean> {
   const vapid = await getVapid(store);
   try {
@@ -357,10 +359,6 @@ const CERTS_URL =
 /** The owner's own sign-in, as in `isBootstrapAdmin` in firestore.rules. */
 const BOOTSTRAP_ADMINS = ['kyawwinhtun56@gmail.com', 'kyawwinhtun564@gmail.com'];
 
-function decodePart(part: string): any {
-  return JSON.parse(Buffer.from(part, 'base64url').toString('utf8'));
-}
-
 /**
  * Verifies a Firebase ID token the way the Admin SDK does — Google's published
  * certificate, RS256, audience, issuer and expiry — and returns its claims.
@@ -371,27 +369,20 @@ export async function verifyIdToken(
   /** Signing certificates by key id; Google's published ones unless a test passes its own. */
   certificates?: Record<string, string>,
 ): Promise<Record<string, any>> {
-  const parts = token.split('.');
-  if (parts.length !== 3) throw new Error('malformed token');
-  const [head, body, signature] = parts;
-
-  const header = decodePart(head);
+  const header = decodeProtectedHeader(token);
   if (header.alg !== 'RS256' || typeof header.kid !== 'string') throw new Error('unexpected token header');
-
   const certs = certificates ?? ((await (await fetch(CERTS_URL)).json()) as Record<string, string>);
   const pem = certs[header.kid];
-  if (!pem) throw new Error('unknown signing key');
+  if (typeof pem !== 'string') throw new Error('unknown signing key');
 
-  const valid = createVerify('RSA-SHA256')
-    .update(`${head}.${body}`)
-    .verify(new X509Certificate(pem).publicKey, Buffer.from(signature, 'base64url'));
-  if (!valid) throw new Error('bad signature');
-
-  const claims = decodePart(body);
+  const { payload: claims } = await jwtVerify(token, await importX509(pem, 'RS256'), {
+    algorithms: ['RS256'],
+    audience: projectId,
+    issuer: `https://securetoken.google.com/${projectId}`,
+    requiredClaims: ['exp', 'iat', 'sub'],
+  });
   const now = Math.floor(Date.now() / 1000);
   if (claims.aud !== projectId) throw new Error('wrong audience');
-  if (claims.iss !== `https://securetoken.google.com/${projectId}`) throw new Error('wrong issuer');
-  if (typeof claims.exp !== 'number' || claims.exp <= now) throw new Error('expired');
   if (typeof claims.iat !== 'number' || claims.iat > now + 300) throw new Error('issued in the future');
   if (typeof claims.sub !== 'string' || !claims.sub) throw new Error('no subject');
   return claims;

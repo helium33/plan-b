@@ -1,3 +1,5 @@
+  [Cloudflare Pages deployment and notification setup](cloudflare/README.md)
+
 
   # Eyewear Website Template Design
 
@@ -63,7 +65,7 @@
     `FIREBASE_SERVICE_ACCOUNT` environment variable works too.
 
   People switch it on from the account page (person icon) or the one-time
-  prompt. Everything runs on Netlify: functions in `netlify/functions/push-*`,
+  prompt. On Netlify this uses functions in `netlify/functions/push-*`,
   subscriptions and the VAPID key pair in Netlify Blobs (store `push` — the
   private key is generated there and never leaves it). The only setting is the
   Firebase project id, read from `FIREBASE_PROJECT_ID` or `VITE_FIREBASE_PROJECT_ID`

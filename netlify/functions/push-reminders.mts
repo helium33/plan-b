@@ -1,10 +1,10 @@
 /**
  * Every day at 09:00 in Yangon (02:30 UTC): payment-due reminders.
- * See `netlify/lib/reminders.mts` for who hears what, and when.
+ * See `server/reminders.mts` for who hears what, and when.
  */
 import type { Config } from '@netlify/functions';
 
-import { runDailyReminders } from '../lib/reminders.mts';
+import { runDailyReminders } from '../../server/reminders.mts';
 import { firebaseProject, pushStore } from '../lib/store.mts';
 
 export default async () => {

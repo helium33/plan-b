@@ -5,7 +5,7 @@
  */
 import { getDeployStore, getStore } from '@netlify/blobs';
 
-import type { PushStore } from './push-core.mts';
+import type { PushStore } from '../../server/push-core.mts';
 
 export function pushStore(): PushStore {
   if (Netlify.context?.deploy?.context === 'production') {
@@ -25,6 +25,10 @@ export function firebaseProject(): { projectId: string } | null {
   return projectId ? { projectId } : null;
 }
 
-export function json(body: unknown, status = 200): Response {
-  return Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
+export function pushContext() {
+  return {
+    store: pushStore(),
+    project: firebaseProject(),
+    envKey: Netlify.env.get('FIREBASE_SERVICE_ACCOUNT'),
+  };
 }
