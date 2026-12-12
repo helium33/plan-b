@@ -1,4 +1,14 @@
-# Plan B Vision on Cloudflare Pages
+# Plan B Vision on Cloudflare
+
+## Existing plan-b Worker (workers.dev)
+
+Keep the current Worker URL. Under Settings → Build, use the GitHub main branch, root directory, build command `npm run build:worker` and deploy command `npm run deploy:worker`. Set NODE_VERSION=22 and the six Firebase VITE_FIREBASE_* web values in **Build variables** before rebuilding. Use the newest commit containing these scripts. The deploy command targets the plan-b Worker. Use production settings only on main. Avoid deploying preview branches with the production command.
+
+Workers Static Assets serves dist-worker/public, with SPA navigation fallback. Only /api/* goes to the server module first. The server bundle sits outside that public directory. Wrangler inherits the PLAN_B D1 binding or provisions one if allowed. Inspect Bindings after deployment. If provisioning is denied, bind a dedicated D1 database as PLAN_B from the dashboard and retry. Do not attach the POS database.
+
+Follow the Firebase authorized domain and notification steps below using your actual workers.dev host and Worker runtime settings. Keep Resend and Telegram credentials in **Variables and Secrets** on the Worker, separate from build variables. Do not upload the Pages ZIP to the Worker. Verify /api/push/key returns publicKey and GET /api/order-alert returns HTTP 405 with a POST requirement. These checks do not place orders or verify external delivery. Automatic daily reminders still require the separate scheduled Worker.
+
+## Cloudflare Pages (pages.dev)
 
 Choose Workers & Pages → Create application → Pages. A Direct Upload project cannot later be switched to native Git integration. The Netlify site can stay online during testing.
 

@@ -8,7 +8,9 @@
     "dev": "vite",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "build:pages": "node cloudflare/build.mjs"
+    "build:pages": "node cloudflare/build.mjs",
+    "build:worker": "node cloudflare/build.mjs --workers",
+    "deploy:worker": "npx --yes wrangler@4.115.0 deploy --config cloudflare/workers.jsonc"
   },
   "dependencies": {
     "@block65/webcrypto-web-push": "2.0.0",
