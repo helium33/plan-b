@@ -18,12 +18,14 @@ export function FrameImage({
   alt,
   className,
   eager = false,
+  style,
 }: {
   src: string | null;
   alt: string;
   className?: string;
   /** Set on the first screenful so the catalogue does not fade in row by row. */
   eager?: boolean;
+  style?: React.CSSProperties;
 }) {
   const [failed, setFailed] = useState(false);
 
@@ -46,6 +48,7 @@ export function FrameImage({
   return (
     <img
       src={src}
+      style={style}
       alt={alt}
       loading={eager ? 'eager' : 'lazy'}
       decoding="async"

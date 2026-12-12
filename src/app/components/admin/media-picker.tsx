@@ -157,7 +157,7 @@ export function ImagePicker({
               className="group relative overflow-hidden rounded-xl border border-border bg-card"
             >
               <span className="block aspect-[4/3] overflow-hidden bg-muted">
-                <img src={image.previewUrl} alt="" aria-hidden="true" className="h-full w-full object-cover" />
+                <img src={image.previewUrl} alt="" aria-hidden="true" className="h-full w-full object-contain" />
               </span>
 
               {index === 0 ? (

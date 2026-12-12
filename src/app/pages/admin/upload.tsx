@@ -46,8 +46,7 @@ import { saveFrame } from '@/lib/firestore/frame-writes';
 import { uploadMedia, variantFolder } from '@/lib/media/upload';
 import { type FrameVariant, frameSlug } from '@/lib/product';
 
-/** At least two images per colour — one angle is not enough to judge a frame. */
-const MIN_IMAGES_PER_VARIANT = 2;
+const MIN_IMAGES_PER_VARIANT = 1;
 
 /** Editing state for one colourway. */
 type VariantDraft = {
@@ -100,6 +99,7 @@ export function AdminUploadPage() {
   const [includesCase, setIncludesCase] = useState(true);
   const [bestSeller, setBestSeller] = useState(false);
 
+  const [sheet, setSheet] = useState<PickedImage[]>([]);
   const [variants, setVariants] = useState<VariantDraft[]>([newVariant(0)]);
 
   /* Submission state */
@@ -151,7 +151,7 @@ export function AdminUploadPage() {
         seen.add(code.toUpperCase());
       }
 
-      if (variant.images.length < MIN_IMAGES_PER_VARIANT) {
+      if (!sheet.length && variant.images.length < MIN_IMAGES_PER_VARIANT) {
         problems.push(
           t('admin.errors.needImages', { code: label, min: MIN_IMAGES_PER_VARIANT }),
         );
@@ -179,11 +179,22 @@ export function AdminUploadPage() {
       // how much is left rather than jumping around.
       const totalFiles = variants.reduce(
         (sum, variant) => sum + variant.images.length + variant.videos.length * 2,
-        0,
+        sheet.length,
       );
       let completed = 0;
 
       const uploadedVariants: FrameVariant[] = [];
+      const shared: string[] = [];
+      for (const [index, image] of sheet.entries()) {
+        const path = `${variantFolder(slug, 'catalogue')}/sheet-${index + 1}.${image.compressed.extension}`;
+        shared.push(await uploadMedia(path, image.compressed.blob, (p) =>
+          setProgress({
+            label: t('admin.uploadingFile', { current: completed + 1, total: totalFiles, name: image.originalName }),
+            fraction: (completed + p.fraction) / totalFiles,
+          }),
+        ).done);
+        completed++;
+      }
 
       for (const variant of variants) {
         const folder = variantFolder(slug, variant.cNumber.trim());
@@ -245,7 +256,7 @@ export function AdminUploadPage() {
           cNumber: variant.cNumber.trim(),
           colorName: variant.colorName.trim() || variant.cNumber.trim(),
           swatch: variant.swatch,
-          images: imageUrls,
+          images: [...shared, ...imageUrls],
           videos: videoUrls,
           inStock: variant.inStock,
         });
@@ -277,7 +288,7 @@ export function AdminUploadPage() {
 
       setSaved({
         id,
-        images: uploadedVariants.reduce((sum, v) => sum + v.images.length, 0),
+        images: new Set(uploadedVariants.flatMap(v => v.images)).size,
         videos: uploadedVariants.reduce((sum, v) => sum + v.videos.length, 0),
       });
       setProgress(null);
@@ -315,6 +326,7 @@ export function AdminUploadPage() {
     // about one model, and leaving it on would quietly promote the next frame
     // typed in after it.
     setBestSeller(false);
+    setSheet([]);
     setVariants([newVariant(0)]);
     setSaved(null);
     setErrors([]);
@@ -524,6 +536,21 @@ export function AdminUploadPage() {
         </div>
       </section>
 
+      <section className="space-y-3 rounded-2xl border border-primary/30 bg-primary/5 p-5">
+        <ImagePicker images={sheet} onChange={setSheet} minimum={0} label={t('admin.sheetLabel')} />
+        <p className="text-sm leading-6">{t('admin.sheetHint')}</p>
+        {sheet.length > 0 && variants.length === 1 && variants[0].cNumber === 'C1' && (
+          <div className="flex flex-wrap gap-2">
+            {[3, 4, 5, 6, 7, 8].map(n => (
+              <Button key={n} type="button" variant="outline" disabled={saving}
+                onClick={() => setVariants([variants[0], ...Array.from({ length: n - 1 }, (_, i) => newVariant(i + 1))])}>
+                C1–C{n}
+              </Button>
+            ))}
+          </div>
+        )}
+      </section>
+
       {/* ── Variants ──────────────────────────────────────────────────────── */}
       <section className="space-y-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
@@ -612,7 +639,7 @@ export function AdminUploadPage() {
             <ImagePicker
               images={variant.images}
               onChange={(next) => updateVariant(variant.id, { images: next })}
-              minimum={MIN_IMAGES_PER_VARIANT}
+              minimum={sheet.length ? 0 : MIN_IMAGES_PER_VARIANT}
               label={t('admin.imagesLabel', { code: variant.cNumber || '—' })}
             />
 

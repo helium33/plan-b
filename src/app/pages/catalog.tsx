@@ -1,29 +1,4 @@
-/**
- * The catalogue — ငါတို့ကိုင်း. The app's landing page.
- *
- * ── One product per row ────────────────────────────────────────────────────
- * The feed shows a big picture, the model number, and one button. That is the
- * whole page. It replaced a five-across grid whose cards were about 160px wide
- * on a phone — enough to prove a frame existed, not enough to decide anything
- * about it, so buyers opened every model just to see it properly.
- *
- * Everything that used to sit under each card — price, material, shape, colour
- * count — moved into the modal. None of it helped answer the only question the
- * feed is for, which is "do I like the look of this one?".
- *
- * ── What is not here any more, and why ─────────────────────────────────────
- * The New Arrivals and Best Sellers rails are gone. They were horizontal strips
- * of small cards, which is precisely the shape this layout exists to get rid
- * of, and at one product per row they would have pushed the catalogue itself
- * two screens down. Best sellers keep a badge on the row instead, so the
- * information survives without a second layout carrying it.
- *
- * ── What stayed, against the letter of the brief ───────────────────────────
- * Search and the attribute filters. They are not *in* the feed — they are in
- * the sticky row and the sidebar — and a single-column catalogue is the layout
- * that needs them most: at roughly one model per screen, finding a specific
- * code by scrolling stops being viable somewhere around thirty frames.
- */
+/** Single-column catalogue with colour selection and a full-screen photo viewer. */
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AlertTriangle, ArrowRight, SearchX } from 'lucide-react';
@@ -80,6 +55,7 @@ export function CatalogPage() {
   const favouriteIds = useFavouritesStore((s) => s.ids);
 
   /** The model whose modal is open. `null` when the feed is just a feed. */
+  const [initialColour, setInitialColour] = useState<string | null>(null);
   const [opened, setOpened] = useState<FrameDoc | null>(null);
 
   const visible = useMemo(
@@ -106,7 +82,7 @@ export function CatalogPage() {
         <FilterBar savedCount={favouriteIds.length} />
       </div>
 
-      <div className="py-3 sm:px-4">
+      <div className="pb-3 sm:px-4 sm:pt-3">
         {failed ? (
           <div className="mx-4 rounded-2xl border border-destructive/30 bg-destructive/5 p-5 text-center sm:mx-0">
             <AlertTriangle
@@ -181,7 +157,8 @@ export function CatalogPage() {
                   key={frame.id}
                   frame={frame}
                   eager={index < EAGER_ROWS}
-                  onBuy={setOpened}
+                  hasCart={pieces > 0}
+                  onBuy={(model, code) => { setInitialColour(code); setOpened(model); }}
                 />
               ))}
             </div>
@@ -233,7 +210,7 @@ export function CatalogPage() {
         </div>
       ) : null}
 
-      <ProductModal frame={openedFrame} onClose={() => setOpened(null)} />
+      <ProductModal initialColour={initialColour} frame={openedFrame} onClose={() => setOpened(null)} />
     </div>
   );
 }

@@ -30,17 +30,21 @@ export type ZoomSubject = {
 
 export function ImageZoom({
   subject,
+  controls,
   onClose,
 }: {
   /** `null` closes the dialog. */
   subject: ZoomSubject | null;
+  controls?: React.ReactNode;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
+  const [large, setLarge] = useState(false);
   const [index, setIndex] = useState(0);
 
   const images = subject?.images ?? [];
   const count = images.length;
+  useEffect(() => setLarge(false), [index, subject?.caption]);
 
   // Reset to the first angle whenever a different colourway is opened, so the
   // preview never starts on photo 3 of a frame the buyer has not seen yet.
@@ -79,30 +83,36 @@ export function ImageZoom({
             {subject?.label ?? ''}
           </DialogPrimitive.Title>
 
-          <div className="flex justify-end p-3">
+          <div className="flex items-center justify-between px-3 py-2">
+            <button type="button" aria-label={t('catalog.enlarge')} aria-pressed={large}
+              onClick={() => setLarge(!large)} className="min-h-11 rounded-full bg-white/15 px-5 font-bold text-white">
+              {large ? '1×' : '2×'}
+            </button>
             <DialogPrimitive.Close
               aria-label={t('catalog.closePreview')}
-              className="grid h-11 w-11 place-items-center rounded-full bg-white/10 text-white transition-colors hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+              className="grid h-11 w-11 place-items-center rounded-full bg-black/60 text-white transition-colors hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
             >
               <X className="h-5 w-5" strokeWidth={2.2} aria-hidden="true" />
             </DialogPrimitive.Close>
           </div>
 
-          <div className="relative flex min-h-0 flex-1 items-center justify-center px-3">
-            <FrameImage
-              src={images[index] ?? null}
-              alt={subject?.label ?? ''}
-              eager
-              className="max-h-full max-w-full rounded-2xl bg-white object-contain"
-            />
+          <div className="relative flex min-h-0 flex-1 items-center justify-center">
+            <div key={index} className="h-full w-full overflow-auto overscroll-contain">
+              <button type="button" aria-label={t('catalog.zoom', { name: subject?.label ?? '' })}
+                onClick={() => setLarge(!large)}
+                className={large ? 'block h-[200%] w-[200%] cursor-zoom-out' : 'block h-full w-full cursor-zoom-in'}>
+                <FrameImage src={images[index] ?? null} alt={subject?.label ?? ''} eager
+                  className="h-full w-full object-contain" />
+              </button>
+            </div>
 
-            {count > 1 ? (
+            {count > 1 && !large ? (
               <>
                 <button
                   type="button"
                   onClick={() => setIndex((i) => (i - 1 + count) % count)}
                   aria-label={t('catalog.previousPhoto')}
-                  className="absolute left-4 grid h-11 w-11 place-items-center rounded-full bg-white/10 text-white transition-colors hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                  className="absolute left-4 grid h-11 w-11 place-items-center rounded-full bg-black/60 text-white transition-colors hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                 >
                   <ChevronLeft className="h-5 w-5" strokeWidth={2.2} aria-hidden="true" />
                 </button>
@@ -110,7 +120,7 @@ export function ImageZoom({
                   type="button"
                   onClick={() => setIndex((i) => (i + 1) % count)}
                   aria-label={t('catalog.nextPhoto')}
-                  className="absolute right-4 grid h-11 w-11 place-items-center rounded-full bg-white/10 text-white transition-colors hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                  className="absolute right-4 grid h-11 w-11 place-items-center rounded-full bg-black/60 text-white transition-colors hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                 >
                   <ChevronRight className="h-5 w-5" strokeWidth={2.2} aria-hidden="true" />
                 </button>
@@ -118,13 +128,14 @@ export function ImageZoom({
             ) : null}
           </div>
 
-          <div className="shrink-0 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] text-center">
+          <div className="shrink-0 p-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] text-center">
+            {controls && <div className="mx-auto mb-2 max-w-lg rounded-2xl bg-card p-1">{controls}</div>}
             <p className="text-sm font-medium text-white" dir="ltr">
               {subject?.caption ?? ''}
             </p>
 
-            {count > 1 ? (
-              <div className="mt-3 flex justify-center gap-2">
+            {count > 1 && !large ? (
+              <div className="mt-3 flex justify-center-safe gap-2 overflow-x-auto">
                 {images.map((image, i) => (
                   <button
                     key={image}
@@ -133,11 +144,11 @@ export function ImageZoom({
                     aria-label={t('catalog.photoNumber', { number: i + 1 })}
                     aria-current={i === index}
                     className={cn(
-                      'h-12 w-12 overflow-hidden rounded-lg border-2 transition-colors',
+                      'h-12 w-12 shrink-0 overflow-hidden rounded-lg border-2 transition-colors',
                       i === index ? 'border-white' : 'border-transparent opacity-60',
                     )}
                   >
-                    <FrameImage src={image} alt="" className="h-full w-full bg-white" />
+                    <FrameImage src={image} alt="" className="h-full w-full bg-white object-contain" />
                   </button>
                 ))}
               </div>

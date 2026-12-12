@@ -206,13 +206,14 @@ function FrameDetail({ frame }: { frame: FrameDoc }) {
    * is six taps to get what they meant by one.
    */
   const downloadAssets = async () => {
-    const assets = frame.variants.flatMap((variant) =>
+    const files = frame.variants.flatMap((variant) =>
       [...variant.images, ...variant.videos].map((url, index) => ({
         url,
         name: `${frame.frameCode}-${variant.cNumber}-${index + 1}`,
       })),
     );
 
+    const assets = [...new Map(files.map(file => [file.url, file])).values()];
     if (assets.length === 0) {
       toast.error(t('frame.noAssets'));
       return;

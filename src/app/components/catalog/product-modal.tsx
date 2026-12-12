@@ -79,7 +79,10 @@ export function ProductModal({
 
   if (!frame) return null;
 
-  const variants = orderableVariants(frame);
+  // Keep the colour picked in the feed first without reordering on every tap.
+  const variants = orderableVariants(frame).sort((a, b) =>
+    Number(b.cNumber === initialColour) - Number(a.cNumber === initialColour),
+  );
   const active = variants.find((v) => v.cNumber === shownC) ?? variants[0] ?? null;
   const hero = active?.images[0] ?? primaryImage(frame);
 
@@ -128,9 +131,9 @@ export function ProductModal({
               <StockBadge status={frame.stockStatus} className="absolute left-3 top-3 shadow-sm" />
             </div>
 
-            <div className="p-5">
+            <div className="p-3">
               {/* ── Specifications ─────────────────────────────────────── */}
-              <dl className="mb-6">
+              <dl className="mb-3">
                 <Spec
                   label={t('catalog.filterMaterial')}
                   value={t(`attributes.material.${frame.material}`)}
