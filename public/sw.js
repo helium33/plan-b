@@ -43,6 +43,11 @@ self.addEventListener('push', (event) => {
     notice = { body: event.data ? event.data.text() : '' };
   }
 
+  if (notice.url === '/order?messages=1') {
+    event.waitUntil(self.clients.matchAll({ type: 'window' }).then(windows => {
+      for (const client of windows) client.postMessage({ type: 'order-status' });
+    }));
+  }
   event.waitUntil(
     self.registration.showNotification(notice.title || 'Plan B Vision', {
       body: notice.body || '',

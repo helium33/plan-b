@@ -83,9 +83,19 @@ export function posDatabase(token) {
         where: { fieldFilter: { field: { fieldPath }, op: Array.isArray(match) ? 'IN' : 'EQUAL', value: encode(match) } },
         select: select && { fields: select.map(fieldPath => ({ fieldPath })) },
       } });
+      if (!Array.isArray(rows) || rows.some(r => r.error)) throw new CreditError('UNAVAILABLE', 503);
       return rows.filter(r => r.document).map(({ document }) => ({
         ...fields(document), id: document.name.split('/').pop(),
       }));
+    },
+    async shops() {
+      const rows = await call(':runQuery', { structuredQuery: {
+        from: [{ collectionId: 'shops' }],
+        select: { fields: ['code', 'name', 'nameMM', 'township', 'active', 'credit.outstanding']
+          .map(fieldPath => ({ fieldPath })) },
+      } });
+      if (!Array.isArray(rows) || rows.some(r => r.error)) throw new CreditError('UNAVAILABLE', 503);
+      return rows.filter(r => r.document).map(r => fields(r.document));
     },
     // A single pair of projected queries for the public catalogue. Never
     // look up a product per visitor or fetch product costs and tier prices.

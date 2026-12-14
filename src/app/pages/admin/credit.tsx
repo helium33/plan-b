@@ -9,6 +9,7 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { PosShops, usePosOwner } from '@/app/components/admin/pos-shops';
 import { CreditHistory } from '@/app/components/admin/credit-history';
 import { PaymentRemindersPanel } from '@/app/components/admin/payment-reminders-panel';
 import { CreditShopPicker } from '@/app/components/admin/credit-shop-picker';
@@ -25,6 +26,19 @@ export function AdminCreditPage() {
   const { t } = useTranslation();
   useDocumentTitle(t('admin.tabs.credit'));
 
+  const owner = usePosOwner();
+  const [legacy, setLegacy] = useState(false);
+  return owner ? <div className="max-w-2xl space-y-5">
+    <PosShops />
+    <details onToggle={e => setLegacy(e.currentTarget.open)}>
+      <summary className="cursor-pointer py-3 text-sm">Website သီးသန့် အကြွေးစာရင်းဟောင်း · POS သို့ မတင်ပါ</summary>
+      {legacy && <LegacyCredit />}
+    </details>
+  </div> : <LegacyCredit />;
+}
+
+function LegacyCredit() {
+  const { t } = useTranslation();
   const [shops, setShops] = useState<CreditShop[]>([]);
   const [shopsLoading, setShopsLoading] = useState(true);
   const [selectedId, setSelectedId] = useState<string | null>(null);

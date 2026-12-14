@@ -23,7 +23,7 @@ const routes = new Map([
 const projectId = __FIREBASE_PROJECT_ID__;
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const { pathname, origin } = new URL(request.url);
     if (!pathname.startsWith('/api/')) return env.ASSETS.fetch(request);
     if (pathname === '/api/pos-catalogue') return handleCatalogue(request, projectId, env);
@@ -42,7 +42,7 @@ export default {
     if (!env.PLAN_B) return json({ error: 'Missing PLAN_B D1 binding' }, 503);
     try {
       const store = await openStore(env.PLAN_B);
-      if (credit) return await handleCredit(request, projectId, env, store);
+      if (credit) return await handleCredit(request, projectId, env, store, task => ctx.waitUntil(task));
       if (alert) {
         if (!await store.allowAlert(request.headers.get('CF-Connecting-IP') || 'local')) {
           return new Response(null, { status: 429 });

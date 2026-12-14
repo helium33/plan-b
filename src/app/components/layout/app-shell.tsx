@@ -25,6 +25,7 @@ import { useTranslation } from 'react-i18next';
 import { CatalogFilterGroups } from '@/app/components/catalog/filter-groups';
 import { LanguageToggle } from '@/app/components/common/language-toggle';
 import { BrandBadge } from '@/app/components/brand/brand-logo';
+import { BuyerMessages, MessageBell } from '@/app/components/notifications/order-messages';
 import { PushPrompt } from '@/app/components/notifications/push-prompt';
 import { SplashScreen } from '@/app/components/common/splash-screen';
 import { ThemeToggle } from '@/app/components/common/theme-toggle';
@@ -54,6 +55,10 @@ function Brand({ className }: { className?: string }) {
 }
 
 export function AppShell() {
+  return <BuyerMessages><Storefront /></BuyerMessages>;
+}
+
+function Storefront() {
   const { t } = useTranslation();
   const { pathname } = useLocation();
 
@@ -141,7 +146,7 @@ export function AppShell() {
         <PushPrompt />
 
         <header className="sticky top-0 z-20 border-b border-border bg-background/90 backdrop-blur-md">
-          <div className="mx-auto flex h-14 w-full max-w-6xl items-center gap-2 px-4">
+          <div className="mx-auto flex h-14 w-full max-w-6xl items-center gap-0 px-2 sm:gap-2 sm:px-4">
             {/* The sidebar already carries this on a desktop. */}
             <Brand className="min-w-0 flex-1 md:hidden" />
             <div className="hidden flex-1 md:block" />
@@ -155,6 +160,7 @@ export function AppShell() {
               <CircleHelp className="h-[1.15rem] w-[1.15rem]" strokeWidth={1.9} />
             </button>
 
+            <MessageBell />
             <ThemeToggle />
             <LanguageToggle />
 

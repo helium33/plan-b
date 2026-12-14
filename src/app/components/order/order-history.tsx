@@ -25,7 +25,8 @@ import { ROUTES } from '@/app/config/navigation';
 import { useAuth } from '@/app/hooks/use-auth';
 import { useOrderStore } from '@/app/stores/order-store';
 import { watchOrders, type OrderHistoryDoc } from '@/lib/firestore/orders';
-import { isWebCredit, PosBalance, usePosBalances, type Balance } from './pos-balance';
+import { useApproval } from '@/app/components/notifications/order-messages';
+import { isWebOrder, PosBalance, usePosBalances, type Balance } from './pos-balance';
 import { formatKyat } from '@/lib/format';
 
 function OrderRow({ order, bill, loading, unavailable, onReorder }: {
@@ -37,6 +38,9 @@ function OrderRow({ order, bill, loading, unavailable, onReorder }: {
 }) {
   const { t, i18n } = useTranslation();
 
+  const notice = useApproval(order.id);
+  const confirmed = !!bill || !!notice;
+  const cancelled = bill ? bill.status === 'VOID' : notice?.cancelled;
   const date = new Intl.DateTimeFormat(i18n.language === 'my' ? 'my-MM' : 'en-GB', {
     day: 'numeric',
     month: 'short',
@@ -69,15 +73,15 @@ function OrderRow({ order, bill, loading, unavailable, onReorder }: {
         ))}
       </ul>
       <div className="mt-2 text-xs leading-6">
-        {order.review && <strong>{order.review === 'new' ? 'Admin မကြည့်ရသေးပါ' : 'Admin ကြည့်ပြီးပါပြီ'}</strong>}
+        {confirmed ? <strong>{cancelled ? 'အော်ဒါ ပယ်ဖျက်ပြီးပါပြီ' : 'Admin မှ စစ်ဆေးပြီးပါပြီ'}</strong> : order.review && <strong>{order.review === 'new' ? 'Admin မကြည့်ရသေးပါ' : 'Admin ကြည့်ပြီးပါပြီ'}</strong>}
         <p>{order.shipTo} · {order.phone}</p>
-        {order.transferRef && <p>ငွေလွှဲအမှတ် {order.transferRef} · {order.review === 'paid' ? 'ငွေလက်ခံပြီး' : 'စစ်ဆေးဆဲ'}</p>}
-        {bill ? <PosBalance bill={bill} /> : order.dueAtMs ? <p>Credit စာရင်းဝင်ပြီး · ပေးချေရန် {new Date(order.dueAtMs).toLocaleDateString('en-GB')}</p>
-          : order.paymentMethod === 'credit' && order.review && <p>Credit ၇ ရက် လျှောက်ထားသည် · {isWebCredit(order) && unavailable
+        {!confirmed && order.transferRef && <p>ငွေလွှဲအမှတ် {order.transferRef} · {order.review === 'paid' ? 'ငွေလက်ခံပြီး' : 'စစ်ဆေးဆဲ'}</p>}
+        {bill ? <PosBalance bill={bill} /> : notice ? <p>POS · {notice.voucherNo}</p> : order.dueAtMs ? <p>Credit စာရင်းဝင်ပြီး · ပေးချေရန် {new Date(order.dueAtMs).toLocaleDateString('en-GB')}</p>
+          : order.paymentMethod === 'credit' && order.review && <p>Credit ၇ ရက် လျှောက်ထားသည် · {isWebOrder(order) && unavailable
             ? 'လက်ရှိ ငွေစာရင်း မစစ်နိုင်သေးပါ။'
-            : isWebCredit(order) && loading ? 'စစ်ဆေးနေသည်…' : 'Admin အတည်ပြုရန် စောင့်နေသည်။'}</p>}
+            : isWebOrder(order) && loading ? 'စစ်ဆေးနေသည်…' : 'Admin အတည်ပြုရန် စောင့်နေသည်။'}</p>}
         {order.review === 'called' && <p>Admin ဆက်သွယ်ပြီးပါပြီ။</p>}
-        {order.review && <p>၃ ရက်အတွင်း ပို့ပေးပါမည်။ ကျေးဇူးတင်ပါသည်။ <a className="underline" href="tel:09777661886">Hotline 09777661886</a></p>}
+        {order.review && <p>{confirmed && !cancelled && 'ပစ္စည်းကို ၃ ရက်အတွင်း လာပို့ပေးပါမယ်။ '} <a className="underline" href="tel:09777661886">Hotline 09777661886</a></p>}
       </div>
 
       <div className="mt-2 flex items-center justify-between gap-2">
@@ -114,7 +118,7 @@ export function OrderHistoryDrawer() {
     return watchOrders(user.uid, setOrders, () => setFailed(true));
   }, [open, user]);
 
-  const ids = open && orders ? orders.filter(isWebCredit).map(o => o.id) : [];
+  const ids = open && orders ? orders.filter(isWebOrder).map(o => o.id) : [];
   const { balances, error, refresh } = usePosBalances(ids, true);
 
   const reorder = (order: OrderHistoryDoc) => {

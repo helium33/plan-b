@@ -1,5 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { Miniflare } from 'miniflare';
+import { openStore } from '../cloudflare/store.mjs';
+import { pushApproval, publishApproval } from '../server/approval-messages.mjs';
 import { creditAction } from '../server/pos-credit.mjs';
 import { posDatabase } from '../server/pos-firestore.mjs';
 
@@ -11,7 +14,7 @@ const preview = { action: 'preview', id, code: 'SH-123' };
 const approve = draft => ({ ...preview, action: 'approve', confirmed: true, fingerprint: draft.fingerprint });
 const status = { action: 'balances', ids: [id] };
 
-function fixture() {
+function fixture(notify) {
   const order = {
     paymentMethod: 'credit', review: 'called', uid: buyer.sub, submittedAt: '2026-12-11T17:00:00Z',
     totalPieces: 3, subtotalKyat: 54000, lines: [
@@ -26,11 +29,13 @@ function fixture() {
   const docs = new Map([['products/f1/variants/C1', variant]]);
   const shopBills = [], writes = [];
   const db = {
+    async shops() { return [shop, { name: 'Closed', code: 'SH-777', active: false }]; },
     async get(paths) { return new Map(paths.filter(p => docs.has(p)).map(p => [p, docs.get(p)])); },
     async query(col, field, match) {
       if (col === 'shops') return match === shop.code ? [shop] : [];
       if (col === 'products') return match.includes(product.modelNo) ? [product] : [];
       if (col === 'vouchers') return shopBills;
+      if (col === 'payments') return [...docs.entries()].filter(([path]) => path.startsWith('payments/')).map(([, p]) => p);
       assert.fail(col);
     },
     async transact(work) {
@@ -38,14 +43,15 @@ function fixture() {
       for (const m of mutations ?? []) {
         writes.push(m);
         if (!m.mask) docs.set(m.path, JSON.parse(JSON.stringify(m.values)));
+        else if (m.path.startsWith('vouchers/')) Object.assign(docs.get(m.path), JSON.parse(JSON.stringify(m.values)));
       }
       return result;
     },
   };
   const run = (request, claims = admin, enabled = true) => creditAction({
-    db, request, claims, loadOrder: async () => order, enabled, now,
+    db, request, claims, loadOrder: async () => order, enabled, now, notify,
   });
-  return { run, writes, docs, order, shop, product, variant, shopBills };
+  return { db, run, writes, docs, order, shop, product, variant, shopBills };
 }
 
 test('Only the verified store owner can preview or approve a pending credit request', async () => {
@@ -217,4 +223,135 @@ test('REST path uses separate projects, omits private data and includes the tran
   const stock = writes.find(w => w.update.name.includes('/variants/'));
   assert.equal(stock.updateTransforms[0].fieldPath, 'stock.\u0060LOC-MAIN\u0060');
   assert.equal(stock.updateTransforms[0].increment.integerValue, '-2');
+});
+
+test('POS shop names and outstanding amounts are restricted to the verified owner', async () => {
+  const { run, shop } = fixture();
+  shop.credit.outstanding = 82000;
+  shop.phone = 'secret';
+  shop.nameMM = 'မြန်မာ';
+  const req = { action: 'shops' };
+  for (const user of [buyer, { ...buyer, role: 'ADMIN' }, { ...admin, email_verified: false }]) {
+    await assert.rejects(run(req, user), /FORBIDDEN/);
+  }
+  assert.deepEqual((await run(req)).shops, [{
+    name: shop.name, nameMM: 'မြန်မာ', code: shop.code, township: '', outstanding: 82000,
+  }]);
+});
+
+const voidRequest = (paid = 0) => ({ id, action: 'void', confirmed: true, unshipped: true,
+  reason: 'Buyer cancelled', voucherNo: 'VN-WEB-' + id, expectedPaid: paid, expectedDue: 54000 - paid });
+const addShop = (f, due) => f.docs.set('shops/s1', { ...f.shop, credit: { outstanding: due },
+  stats: { lifetimeSales: 54000, voucherCount: 1 } });
+
+test('COD and credit post once, restore only original stock and outstanding on confirmed cancellation', async () => {
+  for (const method of ['cod', 'credit']) {
+    const f = fixture();
+    f.order.paymentMethod = method;
+    const post = approve(await f.run(preview));
+    await f.run(post);
+    assert.equal(f.docs.get('vouchers/WEB-' + id).termDays, method === 'cod' ? 3 : 7);
+    assert.equal(f.docs.has('payments/WEB-' + id), false);
+    addShop(f, 54000);
+    const undo = voidRequest();
+    await assert.rejects(f.run(undo, buyer), /FORBIDDEN/);
+    await assert.rejects(f.run(undo, admin, false), /DISABLED/);
+    await assert.rejects(f.run({ ...undo, unshipped: false }), /VOID_REASON/);
+    await assert.rejects(f.run({ ...undo, voucherNo: 'other' }), /RECONCILE/);
+    const move = f.docs.get('inventoryMoves/WEB-' + id + '-0');
+    move.qty = -8;
+    await assert.rejects(f.run(undo), /RECONCILE/);
+    move.qty = -3;
+    assert.equal(f.writes.length, 7);
+    assert.equal((await f.run(undo)).posted.status, 'VOID');
+    assert.equal(f.docs.get('vouchers/WEB-' + id).balanceDue, 0);
+    assert.equal(f.writes.filter(w => w.path === 'shops/s1').at(-1).increment['credit.outstanding'], -54000);
+    assert.equal(f.docs.get('inventoryMoves/VOID-WEB-' + id + '-0').qty, 3);
+    assert.equal((await f.run(status, buyer)).balances[id].status, 'VOID');
+    assert.equal((await f.run(undo)).posted.status, 'VOID');
+    assert.equal((await f.run(post)).posted.status, 'VOID');
+    assert.equal(f.writes.length, 13);
+  }
+});
+
+test('KPay and bank transfers require receipt verification, then explicit confirmation of a full refund', async () => {
+  for (const method of ['kpay', 'bank-transfer']) {
+    const f = fixture();
+    Object.assign(f.order, { paymentMethod: method, review: 'seen', bank: 'KBZ', transferRef: '123456' });
+    const post = approve(await f.run(preview));
+    await assert.rejects(f.run(post), /PAYMENT/);
+    assert.equal(f.writes.length, 0);
+    const result = await f.run({ ...post, paymentVerified: true });
+    assert.equal(result.posted.status, 'PAID');
+    assert.equal(result.posted.due, 0);
+    const receipt = f.docs.get('payments/WEB-' + id);
+    assert.equal(receipt.amount, 54000);
+    assert.equal(receipt.method, method === 'kpay' ? 'KBZ_PAY' : 'BANK_TRANSFER');
+    addShop(f, 0);
+    const undo = voidRequest(54000);
+    await assert.rejects(f.run(undo), /REFUND/);
+    await f.run({ ...undo, refundConfirmed: true });
+    await f.run({ ...undo, refundConfirmed: true });
+    assert.equal(f.docs.get('payments/VOID-WEB-' + id + '-0').amount, -54000);
+    assert.equal(f.writes.filter(w => w.path.startsWith('payments/')).length, 2);
+    assert.equal(f.docs.get('vouchers/WEB-' + id).refundedAmount, 54000);
+  }
+});
+
+test('Cancellation after partial settlement refuses stale totals and isolates the exact receipt allocation', async () => {
+  const f = fixture();
+  await f.run(approve(await f.run(preview)));
+  addShop(f, 34000);
+  Object.assign(f.docs.get('vouchers/WEB-' + id), { status: 'PARTIAL', paidAmount: 20000, balanceDue: 34000 });
+  await assert.rejects(f.run(voidRequest()), /CHANGED/);
+  await assert.rejects(f.run(voidRequest(20000)), /REFUND/);
+  const request = { ...voidRequest(20000), refundConfirmed: true };
+  await assert.rejects(f.run(request), /RECONCILE/);
+  f.docs.set('payments/other', { receiptNo: 'RC-2', method: 'CASH', amount: 35000, allocations: [
+    { voucherId: 'other', amount: 15000 }, { voucherId: 'WEB-' + id, voucherNo: request.voucherNo, amount: 20000 },
+  ] });
+  await f.run(request);
+  assert.equal(f.docs.get('payments/VOID-WEB-' + id + '-0').amount, -20000);
+  assert.equal(f.writes.filter(w => w.path === 'shops/s1').at(-1).increment['credit.outstanding'], -34000);
+});
+
+test('Only committed sales notify. Lost replies recover, pushes target the buyer UID, D1 rejects cross-account reads and stale replay', async t => {
+  const mf = new Miniflare({ modules: true, script: 'export default {}', d1Databases: ['PLAN_B'] });
+  t.after(() => mf.dispose());
+  const store = await openStore(await mf.getD1Database('PLAN_B'));
+  const recipients = [];
+  const events = [];
+  const f = fixture(async (link, ref) => {
+    events.push(link);
+    if (events.length === 1) throw Error('inbox offline');
+    await publishApproval(store, link, ref);
+  });
+  const draft = await f.run(preview);
+  const submit = approve(draft);
+  const original = f.db.transact;
+  f.db.transact = async work => { await work(); throw Error('rollback'); };
+  await assert.rejects(f.run(submit), /rollback/);
+  assert.equal(events.length, 0);
+  f.db.transact = original;
+  assert.equal((await f.run(submit)).messagePending, true);
+  await f.run(status, buyer);
+  await f.run(submit);
+  assert.equal((await store.approvals(buyer.sub)).length, 1);
+  assert.equal((await store.approvals(buyer.sub))[0].id, id);
+  for (const uid of ['owner', '*', 'other']) assert.deepEqual(await store.approvals(uid), []);
+  addShop(f, 54000);
+  await f.run(voidRequest());
+  await publishApproval(store, events[0], id);
+  const [row] = await store.approvals(buyer.sub);
+  assert.equal(row.cancelled, true);
+  assert.equal((await store.approvals(buyer.sub)).length, 1);
+  for (const uid of ['buyer', null, 'someone', 'owner']) {
+    await store.setJSON('subs/' + uid, { uid, subscription: { endpoint: String(uid) } });
+  }
+  await pushApproval(store, buyer.sub, id, false, async (_, sub, notice) => {
+    recipients.push(sub.endpoint);
+    assert.match(notice.body, /၃ ရက်အတွင်း/);
+    assert.equal(notice.url, '/order?messages=1');
+  });
+  assert.deepEqual(recipients, ['buyer']);
 });

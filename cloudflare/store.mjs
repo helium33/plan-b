@@ -38,6 +38,22 @@ export async function openStore(db) {
       ).bind(key, JSON.stringify(value)).run();
       return { modified: result.meta.changes === 1 };
     },
+    async saveApproval(uid, message) {
+      const prefix = await approvalPrefix(uid);
+      const result = await db.prepare(
+        `INSERT INTO plan_b_notifications (key,value) VALUES (?,?)
+          ON CONFLICT(key) DO UPDATE SET value=excluded.value
+          WHERE json_extract(excluded.value,'$.cancelled')=1
+          AND json_extract(plan_b_notifications.value,'$.cancelled')=0`,
+      ).bind(prefix + message.id, JSON.stringify(message)).run();
+      return result.meta.changes === 1;
+    },
+    async approvals(uid) {
+      const { results } = await db.prepare(
+        `SELECT value FROM plan_b_notifications WHERE key GLOB ? ORDER BY json_extract(value, '$.at') DESC LIMIT 50`,
+      ).bind(await approvalPrefix(uid) + '*').all();
+      return results.map(row => JSON.parse(row.value)).sort((a, b) => b.at - a.at);
+    },
     async allowAlert(ip) {
       const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(ip));
       const bucket = 'rate/' + btoa(String.fromCharCode(...new Uint8Array(hash))) + '/' + Math.floor(Date.now()/60000);
@@ -49,4 +65,10 @@ export async function openStore(db) {
       return result.meta.changes === 1;
     },
   };
+}
+
+// A fixed alphabet also prevents a custom Firebase UID acting as a GLOB pattern.
+async function approvalPrefix(uid) {
+  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(uid));
+  return 'approval/' + btoa(String.fromCharCode(...new Uint8Array(hash))) + '/';
 }

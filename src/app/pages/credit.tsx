@@ -15,6 +15,7 @@ import { Link } from 'react-router-dom';
 import { Loader2, WalletCards } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
+import { PosShops, usePosOwner } from '@/app/components/admin/pos-shops';
 import { RequireAuth } from '@/app/components/auth/require-auth';
 import { ShopPicker } from '@/app/components/credit/shop-picker';
 import { UserCreditStatus } from '@/app/components/credit/user-credit-status';
@@ -26,6 +27,9 @@ import { useRole } from '@/app/hooks/use-role';
 function CreditDashboard() {
   const { t } = useTranslation();
   const { role, ready, can, shopId, chooseShop } = useRole();
+
+  const owner = usePosOwner();
+  if (owner) return <div className="mx-auto max-w-2xl p-4"><PosShops /></div>;
 
   if (!ready) {
     return (

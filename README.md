@@ -11,12 +11,12 @@
 
   Run `npm run dev` to start the development server.
   
-  ## Production credit approval on Cloudflare
+  ## Production order approval on Cloudflare
 
   [Setup and operator guide in Burmese](cloudflare/POS-MM.md)
 
   Keep storefront Auth and orders on `sneaker-c6766` and the POS on
-  `form-data-get`. The verified order owner reviews a credit request under
+  `form-data-get`. The verified store owner reviews each sale under
   /admin/orders. The Worker uses the owner's ID token to load the immutable
   web order and a dedicated POS runtime credential to read POS data. A
   separate approval mode enables an atomic POS transaction. The transaction
@@ -24,6 +24,15 @@
   alongside the stock movements, ledger, and audit log. Keep link documents
   inaccessible to clients. Payment status comes from the linked POS voucher,
   so the original storefront order remains an immutable snapshot.
+
+  The owner searches POS shops under `/admin/credit`. On approval the Worker
+  records seven-day credit, COD due on delivery within three days, or a
+  verified KPay or bank receipt. Unshipped sales can be voided on the same
+  order. Record a refund only after the buyer has actually received the funds.
+  The Worker reconciles each receipt allocation and writes a negative payment
+  for the refunded portion. It never transfers money. The POS link records
+  the recipient for the private D1 inbox. Web Push delivery is optional.
+  If a message write fails, checking the voucher again repairs the inbox.
 
   ## Other installations sharing one Firebase project
 

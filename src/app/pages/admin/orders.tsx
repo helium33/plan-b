@@ -5,8 +5,8 @@ import { toast } from 'sonner';
 import { Button } from '@/app/components/ui/button';
 import { db } from '@/lib/firebase';
 import { normalizeOrder, type OrderHistoryDoc } from '@/lib/firestore/orders';
-import { ApproveCredit } from '@/app/components/order/approve-credit';
-import { isWebCredit } from '@/app/components/order/pos-balance';
+import { ApproveOrder } from '@/app/components/order/approve-credit';
+import { isWebOrder, usePosBalances, type Balance } from '@/app/components/order/pos-balance';
 import { formatKyat } from '@/lib/format';
 
 type InboxOrder = OrderHistoryDoc & { uid: string; received: string };
@@ -14,6 +14,12 @@ type InboxOrder = OrderHistoryDoc & { uid: string; received: string };
 function Voucher({ order }: { order: InboxOrder }) {
   const [saving, setSaving] = useState(false);
   const [open, setOpen] = useState(false);
+  const remote = isWebOrder(order);
+  const status = usePosBalances(open && remote ? [order.id] : []);
+  const [posted, setPosted] = useState<Balance>();
+  const [pending, setPending] = useState(false);
+  const bill = posted ?? status.balances?.[order.id];
+  const refresh = () => { setPosted(undefined); setPending(false); status.refresh(); };
   const paid = order.paymentMethod === 'kpay' || order.paymentMethod === 'bank-transfer';
   async function update(review: 'seen' | 'paid' | 'called') {
     if (review !== 'seen' && !window.confirm(paid ? 'ဘဏ် တွင် ငွေဝင်ကြောင်း စစ်ပြီး အော်ဒါအတည်ပြုမှာ သေချာပါသလား။' : 'ဝယ်သူကို ဖုန်းဆက်ပြီးပါပြီလား။')) return;
@@ -37,10 +43,15 @@ function Voucher({ order }: { order: InboxOrder }) {
         <time>{order.received}</time>
       </header>
       <p>{order.totalPieces} ခု · {formatKyat(order.subtotalKyat)} · {order.review === 'new' ? 'မကြည့်ရသေးပါ' : 'ကြည့်ပြီးပါပြီ'}</p>
-      <Button variant="outline" disabled={saving} aria-expanded={open} onClick={() => {
+      {remote && <p className="font-semibold text-primary">
+        {bill ? bill.status === 'VOID' ? 'POS ဘောက်ချာ ပယ်ဖျက်ပြီး' : 'စစ်ဆေးပြီး · ' + bill.voucherNo :
+          order.paymentMethod === 'credit' ? 'Credit ၇ ရက်' : paid ? 'ငွေလွှဲ' : 'COD'}
+      </p>}
+      <Button className="h-auto min-h-11 max-w-full whitespace-normal leading-6" variant="outline" disabled={saving} aria-expanded={open} onClick={() => {
         if (!open && order.review === 'new') void update('seen');
+        if (!open) { setPosted(undefined); setPending(false); }
         setOpen(!open);
-      }}>{open ? 'ဘောက်ချာပိတ်ရန်' : 'အော်ဒါကြည့်ရန်'}</Button>
+      }}>{open ? 'ဘောက်ချာပိတ်ရန်' : remote ? 'အော်ဒါကြည့်ရန် · POS စစ်ဆေးရန်' : 'အော်ဒါကြည့်ရန်'}</Button>
       {open && <>
       <p>{order.contactName} · {order.mainPhone} · {order.location}<br />ပို့ရန် · {order.shipTo}</p>
       <a className="block rounded-xl bg-primary p-3 text-center font-semibold text-primary-foreground" href={'tel:' + order.phone}>
@@ -55,12 +66,15 @@ function Voucher({ order }: { order: InboxOrder }) {
       </ul>
       {order.discount ? <p>လျှော့ငွေ {formatKyat(order.discount)}</p> : null}
       <strong>စုစုပေါင်း {order.totalPieces} ခု · {formatKyat(order.subtotalKyat)}</strong>
-      {isWebCredit(order) ? <ApproveCredit id={order.id} /> : <p>{order.paymentMethod === 'cod' ? 'ပစ္စည်းရောက်မှ ငွေရှင်းမည်'
+      {order.note && <p className="whitespace-pre-wrap">မှတ်ချက် · {order.note}</p>}
+      {remote && paid && <p>{order.bank || 'KPay · ငွေလွှဲအမှတ် ' + order.transferRef}</p>}
+      {remote ? <ApproveOrder order={order} bill={bill} loading={!status.balances} enabled={status.enabled}
+        refresh={refresh} messagePending={pending || status.messagePending} problem={status.error}
+        onResult={(bill, missed) => { setPosted(bill); setPending(!!missed); }} /> : <p>{order.paymentMethod === 'cod' ? 'ပစ္စည်းရောက်မှ ငွေရှင်းမည်'
         : paid ? order.bank || 'KPay · ငွေလွှဲအမှတ် ' + order.transferRef
         : order.voucherId ? 'Credit စာရင်းဝင်ပြီး · ' + order.billedShop + ' · ပေးချေရန် ' + new Date(order.dueAtMs!).toLocaleDateString('en-GB')
         : 'Credit ၇ ရက် လျှောက်ထားသည်။ POS စာရင်းမဝင်သေးပါ။'}</p>}
-      {order.note && <p className="whitespace-pre-wrap">မှတ်ချက် · {order.note}</p>}
-      {order.review === 'new' || order.review === 'seen' ? <>
+      {remote && (paid || bill) ? null : order.review === 'new' || order.review === 'seen' ? <>
         <p>ဈေးနှုန်း၊ အရေအတွက်နှင့် ငွေဝင်မှတ်တမ်းကို တိုက်စစ်ပါ။</p>
         <Button disabled={saving} onClick={() => void update(paid ? 'paid' : 'called')}>{paid ? 'ငွေဝင်ကြောင်း အတည်ပြုမည်' : 'ဖုန်းဆက်ပြီးပါပြီ'}</Button>
       </> : <p>{paid ? 'ငွေလက်ခံပြီး' : 'ဖုန်းဆက်ပြီး'}</p>}

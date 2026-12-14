@@ -9,6 +9,7 @@ import { ArrowLeft, ReceiptText, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 
+import { approvalText, useApproval } from '@/app/components/notifications/order-messages';
 import { DispatchPanel } from '@/app/components/order/dispatch-panel';
 import { OrderHistoryDrawer } from '@/app/components/order/order-history';
 import { PrintableVoucher } from '@/app/components/order/printable-voucher';
@@ -66,6 +67,7 @@ export function OrderPage() {
   const [transfer, setTransfer] = useState('');
   const [busy, setBusy] = useState(false);
   const [receipt, setReceipt] = useState<{ id: string; message: string; status: string; uid: string }>();
+  const approval = useApproval(receipt?.id);
   const [review, setReview] = useState('');
   useEffect(() => {
     if (!receipt || receipt.uid !== user?.uid) return;
@@ -159,9 +161,9 @@ export function OrderPage() {
     return (
       <section className="mx-auto my-8 max-w-lg space-y-4 rounded-3xl border bg-card p-6 text-sm leading-7">
         <h1 className="text-lg font-bold text-primary">အော်ဒါတင်ခြင်း ပြီးဆုံးပါပြီ</h1>
-        <p>{receipt.id} · {receipt.status}</p>
-        {review && <p role="status" className="font-bold">{review === 'new' ? 'Admin မကြည့်ရသေးပါ' : 'Admin ကြည့်ပြီးပါပြီ'}</p>}
-        <p>၃ ရက်အတွင်း ပစ္စည်းပို့ပေးပါမည်။ ဝယ်ယူအားပေးမှုအတွက် Plan B မိသားစုမှ ကျေးဇူးတင်ပါသည်။</p>
+        <p>{receipt.id} · {approval ? approvalText(approval) : receipt.status}</p>
+        {!approval && review && <p role="status" className="font-bold">{review === 'new' ? 'Admin မကြည့်ရသေးပါ' : 'Admin ကြည့်ပြီးပါပြီ'}</p>}
+        {!approval?.cancelled && <p>{!approval && 'အတည်ပြုပြီး ၃ ရက်အတွင်း ပစ္စည်းပို့ပေးပါမည်။ '}ဝယ်ယူအားပေးမှုအတွက် Plan B မိသားစုမှ ကျေးဇူးတင်ပါသည်။</p>}
         <p>မေးမြန်းလိုပါက <a className="underline" href="tel:09777661886">Plan B Hotline 09777661886</a> သို့ ဆက်သွယ်ပါ။</p>
         <p>စာပို့ရန် Telegram တွင် Send ကိုနှိပ်ပါ။ Viber တွင် 09777661886 ကို ရွေးပို့ပါ။</p>
         <div className="flex gap-3">
