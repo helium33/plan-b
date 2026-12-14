@@ -90,7 +90,7 @@ export function ProductModal({
 
   const variants = orderableVariants(frame);
   const active = variants.find((v) => v.cNumber === shownC) ?? variants[0] ?? null;
-  const hero = active?.images[0] ?? primaryImage(frame);
+  const hero = active?.images[0] ?? (frame.fromPos ? null : primaryImage(frame));
 
   const name = frameDisplayName(frame);
   const dimensions = formatDimensions(frame.dimensions);
@@ -145,7 +145,7 @@ export function ProductModal({
 
           <div className="min-h-0 flex-1 overflow-y-auto">
             {/* ── The picture ───────────────────────────────────────────── */}
-            <div className="relative border-b border-border bg-white">
+            {(!frame.fromPos || photos.length > 0) && <div className="relative border-b border-border bg-white">
               {photos.length > 0 ? (
                 <button
                   type="button"
@@ -165,7 +165,7 @@ export function ProductModal({
                 <FrameImage src={hero} alt={name} eager className="h-[40vh] max-h-[26rem] w-full object-contain" />
               )}
               <StockBadge status={frame.stockStatus} className="absolute left-3 top-3 shadow-sm" />
-            </div>
+            </div>}
 
             <div className="p-5">
               {/* ── Specifications ─────────────────────────────────────── */}
@@ -208,6 +208,7 @@ export function ProductModal({
                             setShownC(variant.cNumber);
                             adjustQty(frame.id, variant.cNumber, 1);
                           }}
+                          disabled={variant.onHand !== undefined && qty >= variant.onHand}
                           aria-label={t('catalog.increase', { color: label })}
                           className={cn(
                             'flex min-h-16 flex-1 items-center gap-3 rounded-2xl border-2 px-4 text-left transition-all active:scale-[0.99]',
@@ -228,7 +229,7 @@ export function ProductModal({
                               {variant.cNumber}
                             </span>
                             <span className="block truncate text-[0.75rem] text-muted-foreground">
-                              {variant.colorName}
+                              {variant.colorName}{variant.onHand !== undefined && ' · Stock ' + variant.onHand}
                             </span>
                           </span>
 

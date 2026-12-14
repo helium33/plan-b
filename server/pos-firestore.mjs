@@ -87,6 +87,28 @@ export function posDatabase(token) {
         ...fields(document), id: document.name.split('/').pop(),
       }));
     },
+    // A single pair of projected queries for the public catalogue. Never
+    // look up a product per visitor or fetch product costs and tier prices.
+    async catalogue() {
+      const read = async (collectionId, select, allDescendants = false, readTime) => {
+        const rows = await call(':runQuery', { readTime, structuredQuery: {
+          from: [{ collectionId, allDescendants }],
+          select: { fields: select.map(fieldPath => ({ fieldPath })) },
+        } });
+        if (!Array.isArray(rows) || rows.some(r => r.error)) throw new CreditError('UNAVAILABLE', 503);
+        return {
+          readTime: rows.at(-1)?.readTime,
+          docs: rows.filter(r => r.document).map(({ document: d }) => ({
+            path: d.name.slice(base.length + 1), created: Date.parse(d.createTime), data: fields(d),
+          })),
+        };
+      };
+      const products = await read('products', ['modelNo', 'brand', 'category', 'active', 'gender', 'line',
+        'material', 'shape', 'size.lens', 'size.bridge', 'size.temple', 'pricing.STANDARD']);
+      const variants = await read('variants', ['colorCode', 'colorName', 'hex', 'stock.`LOC-MAIN`', 'reserved', 'active'],
+        true, products.readTime);
+      return { products: products.docs, variants: variants.docs };
+    },
     async transact(work) {
       transaction = (await call(':beginTransaction', { options: { readWrite: {} } })).transaction;
       if (!transaction) throw new CreditError('UNAVAILABLE', 503);

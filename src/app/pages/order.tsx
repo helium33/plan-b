@@ -84,7 +84,10 @@ export function OrderPage() {
   // even when the buyer happens to have a POS role on the storefront.
   const pos = credit && env.firebase.projectId !== 'sneaker-c6766' && can('purchase:credit');
   const validPhone = /^(09|\+959)\d{7,9}$/.test(phone);
-  const ready = roleReady && totals.totalPieces > 0 && totals.totalPieces === draftPieceCount(quantities)
+  const overStock = totals.lines.flatMap(l => l.entries
+    .filter(e => e.variant.onHand !== undefined && e.qty > e.variant.onHand)
+    .map(e => l.frame.frameCode + ' ' + e.variant.cNumber + ' · Stock ' + e.variant.onHand));
+  const ready = !overStock.length && roleReady && totals.totalPieces > 0 && totals.totalPieces === draftPieceCount(quantities)
     && delivery.shopName && delivery.contactName && (branch ? branch.address : shop.location).trim()
     && validPhone && verified === phone
     && (paymentMethod !== 'bank-transfer' || bank)
@@ -234,6 +237,9 @@ export function OrderPage() {
 
       <OrderHistoryDrawer />
 
+      {overStock.length > 0 && <p role="alert" className="rounded-xl border p-3 text-sm leading-7 text-destructive">
+        လက်ကျန်ထက် ပိုနေပါသည်။ အရေအတွက် ပြန်ပြင်ပါ။ {overStock.join(' / ')}
+      </p>}
       {failed ? (
         <p
           role="alert"

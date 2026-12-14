@@ -339,6 +339,7 @@ function UploadForm({ editId }: { editId: string | null }) {
       setProgress({ label: t('admin.savingRecord'), fraction: 1 });
 
       const { id } = await saveFrame({
+        ...(editing?.posProductId && { posProductId: editing.posProductId }),
         brand: brand.trim(),
         frameCode: frameCode.trim(),
         name: name.trim(),

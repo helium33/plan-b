@@ -26,6 +26,8 @@ import {
   query,
 } from 'firebase/firestore';
 
+import { remoteCatalogue } from '@/lib/env';
+import { mergeCatalogue, fetchCatalogue } from '@/lib/pos/remote-catalogue';
 import { db } from '@/lib/firebase';
 import {
   FRAME_CATEGORIES,
@@ -178,6 +180,7 @@ function normalizeFrame(id: string, data: Record<string, unknown>): FrameDoc {
     createdAtMs: asNumber(data.createdAtMs),
     published: data.published !== false,
     fromPos: data.source === 'POS',
+    posProductId: asString(data.posProductId) || undefined,
   };
 }
 
@@ -191,19 +194,22 @@ function normalizeFrame(id: string, data: Record<string, unknown>): FrameDoc {
  * composite index, and this read fetches the documents anyway. Avoiding the
  * index keeps first-run setup to zero steps.
  */
-export async function listFrames(max = MAX_CATALOGUE_READ): Promise<FrameDoc[]> {
+export async function listFrames(max = MAX_CATALOGUE_READ, includeHidden = false): Promise<FrameDoc[]> {
   const snap = await getDocs(
-    query(collection(db, FRAMES_COLLECTION), orderBy('createdAtMs', 'desc'), fbLimit(max)),
+    query(collection(db, FRAMES_COLLECTION), orderBy('createdAtMs', 'desc'), ...(remoteCatalogue ? [] : [fbLimit(max)])),
   );
 
   return snap.docs
     .map((d) => normalizeFrame(d.id, d.data()))
-    .filter((frame) => frame.published);
+    .filter((frame) => includeHidden || frame.published);
 }
 
 export async function getFrame(id: string): Promise<FrameDoc | null> {
   const snap = await getDoc(doc(db, FRAMES_COLLECTION, id));
-  return snap.exists() ? normalizeFrame(snap.id, snap.data()) : null;
+  const stored = snap.exists() ? normalizeFrame(snap.id, snap.data()) : null;
+  if (!remoteCatalogue) return stored;
+  const snapshot = await fetchCatalogue().catch(() => null);
+  return mergeCatalogue(stored ? [stored] : [], snapshot).find(frame => frame.id === id) ?? null;
 }
 
 /** Live catalogue subscription, for the admin grid. Includes unpublished frames. */
@@ -215,7 +221,7 @@ export function subscribeToFrames(
     query(
       collection(db, FRAMES_COLLECTION),
       orderBy('createdAtMs', 'desc'),
-      fbLimit(MAX_CATALOGUE_READ),
+      ...(remoteCatalogue ? [] : [fbLimit(MAX_CATALOGUE_READ)]),
     ),
     (snap) => onChange(snap.docs.map((d) => normalizeFrame(d.id, d.data()))),
     (error) => onError?.(error),

@@ -71,6 +71,8 @@ export type FrameVariant = {
   videos: string[];
   /** False hides the colour from the catalogue without deleting its history. */
   inStock: boolean;
+  /** Available at LOC-MAIN after reservations, when linked to POS. */
+  onHand?: number;
 };
 
 export type FrameDoc = {
@@ -140,6 +142,7 @@ export type FrameDoc = {
    * name and wording are the shop's to add in the edit form.
    */
   fromPos?: boolean;
+  posProductId?: string;
 };
 
 /* ── Derived helpers ───────────────────────────────────────────────────────── */

@@ -55,11 +55,13 @@ import { PIECES_PER_DOZEN, isFullSet, priceLine } from '@/lib/wholesale';
 
 function Stepper({
   qty,
+  max,
   label,
   onAdjust,
   onSet,
 }: {
   qty: number;
+  max?: number;
   label: string;
   onAdjust: (delta: number) => void;
   onSet: (value: number) => void;
@@ -95,6 +97,7 @@ function Stepper({
 
       <button
         type="button"
+        disabled={max !== undefined && qty >= max}
         onClick={() => onAdjust(1)}
         aria-label={t('catalog.increase', { color: label })}
         className="grid h-11 w-11 place-items-center rounded-full bg-primary text-primary-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -183,14 +186,15 @@ function FrameDetail({ frame }: { frame: FrameDoc }) {
   }, [variants, shownC]);
 
   const active = variants.find((v) => v.cNumber === shownC) ?? variants[0] ?? null;
-  const heroImages = active?.images.length ? active.images : frame.variants.flatMap((v) => v.images);
-  const hero = heroImages[0] ?? primaryImage(frame);
+  const heroImages = frame.fromPos ? active?.images ?? []
+    : active?.images.length ? active.images : frame.variants.flatMap((v) => v.images);
+  const hero = heroImages[0] ?? (frame.fromPos ? null : primaryImage(frame));
 
   const name = frameDisplayName(frame);
   const dimensions = formatDimensions(frame.dimensions);
 
   const takeFullSet = () => {
-    const perColor = Math.max(1, ...Object.values(quantities));
+    const perColor = Math.min(Math.max(1, ...Object.values(quantities)), ...variants.map(v => v.onHand ?? MAX_QTY_PER_COLOR));
     setWholeSet(
       frame.id,
       variants.map((v) => v.cNumber),
@@ -398,12 +402,13 @@ function FrameDetail({ frame }: { frame: FrameDoc }) {
                             {variant.cNumber}
                           </p>
                           <p className="truncate text-[0.72rem] text-muted-foreground">
-                            {variant.colorName}
+                            {variant.colorName}{variant.onHand !== undefined && ' · Stock ' + variant.onHand}
                           </p>
                         </div>
 
                         <Stepper
                           qty={qty}
+                          max={variant.onHand}
                           label={label}
                           onAdjust={(delta) => {
                             setShownC(variant.cNumber);
@@ -411,7 +416,7 @@ function FrameDetail({ frame }: { frame: FrameDoc }) {
                           }}
                           onSet={(value) => {
                             setShownC(variant.cNumber);
-                            setQty(frame.id, variant.cNumber, value);
+                            setQty(frame.id, variant.cNumber, Math.min(value, variant.onHand ?? MAX_QTY_PER_COLOR));
                           }}
                         />
                       </li>

@@ -64,7 +64,7 @@ export function CatalogPage() {
   const { t } = useTranslation();
   useDocumentTitle(t('nav.catalog'));
 
-  const { frames, failed, reload } = useFrames();
+  const { frames, failed, reload, posError } = useFrames();
 
   // The owner's visit pulls new POS frames into the catalogue; see the hook.
   usePosCatalogueSync(reload);
@@ -111,6 +111,9 @@ export function CatalogPage() {
       <div className="z-10 shrink-0 border-b border-border bg-background/95 backdrop-blur-md">
         <FilterBar savedCount={favouriteIds.length} />
         <SeriesSelect frames={frames ?? []} />
+        {posError && <p role="status" className="bg-muted px-3 text-center text-xs leading-6">
+          POS စာရင်းအသစ် ခဏတာ မရနိုင်ပါ။ <button className="font-semibold underline" onClick={() => window.location.reload()}>ပြန်စစ်ရန်</button>
+        </p>}
       </div>
 
       <div className="min-h-0 flex-1">

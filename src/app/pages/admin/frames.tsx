@@ -9,7 +9,7 @@
  * is the only page in the app where a hidden frame needs to be visible, since
  * otherwise unpublishing something would make it unrecoverable through the UI.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
   Eye,
@@ -22,6 +22,10 @@ import {
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 
+import { remoteCatalogue } from '@/lib/env';
+import { mergeCatalogue } from '@/lib/pos/remote-catalogue';
+import { useRemoteCatalogue } from '@/app/hooks/use-remote-catalogue';
+import { RemotePosPanel } from '@/app/components/admin/remote-pos-panel';
 import { PosLinkPanel } from '@/app/components/admin/pos-link-panel';
 import { PushBroadcastPanel } from '@/app/components/admin/push-broadcast-panel';
 import { Button } from '@/app/components/ui/button';
@@ -37,7 +41,9 @@ export function AdminFramesPage() {
   const { t } = useTranslation();
   useDocumentTitle(t('admin.tabs.frames'));
 
-  const [frames, setFrames] = useState<FrameDoc[] | null>(null);
+  const [stored, setFrames] = useState<FrameDoc[] | null>(null);
+  const pos = useRemoteCatalogue();
+  const frames = useMemo(() => stored && mergeCatalogue(stored, pos.snapshot), [stored, pos.snapshot]);
   const [errorKey, setErrorKey] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   /** Two-step delete: the id awaiting confirmation. */
@@ -57,7 +63,7 @@ export function AdminFramesPage() {
   const togglePublished = async (frame: FrameDoc) => {
     setBusyId(frame.id);
     try {
-      await setFramePublished(frame.id, !frame.published);
+      await setFramePublished(frame, !frame.published);
     } catch {
       setErrorKey('common.errorBody');
     } finally {
@@ -100,7 +106,7 @@ export function AdminFramesPage() {
 
       <PushBroadcastPanel />
 
-      {frames && frames.length === 0 ? <PosLinkPanel /> : null}
+      {remoteCatalogue ? <RemotePosPanel {...pos} /> : <PosLinkPanel />}
 
       {frames && frames.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-border bg-card/50 p-10 text-center">
@@ -114,8 +120,6 @@ export function AdminFramesPage() {
 
       {frames && frames.length > 0 ? (
         <>
-          <PosLinkPanel />
-
           <p className="mb-4 text-sm text-muted-foreground">
             {t('admin.frameCount', {
               total: frames.length,
@@ -180,6 +184,9 @@ export function AdminFramesPage() {
                         videos: frame.variants.reduce((sum, v) => sum + v.videos.length, 0),
                       })}
                     </p>
+                    {remoteCatalogue && frame.fromPos && <p className="mt-1 break-words text-xs leading-6">
+                      {frame.variants.map(v => v.cNumber + ' · ' + v.colorName + ' × ' + (v.onHand ?? '—')).join(' / ')}
+                    </p>}
                   </div>
 
                   <div className="flex items-center gap-1.5">
@@ -211,7 +218,7 @@ export function AdminFramesPage() {
                     {/* Two-step delete rather than a `confirm()` dialog: this
                         removes uploaded media as well as the record, and neither
                         comes back. */}
-                    {confirmingId === frame.id ? (
+                    {remoteCatalogue && frame.fromPos ? null : confirmingId === frame.id ? (
                       <>
                         <Button
                           type="button"

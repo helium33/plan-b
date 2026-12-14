@@ -14,6 +14,7 @@ import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 
+import { remoteCatalogue } from '@/lib/env';
 import { useAuth } from '@/app/hooks/use-auth';
 import { useRole } from '@/app/hooks/use-role';
 import { syncCatalogueFromPos } from '@/lib/pos/catalog-sync';
@@ -30,7 +31,7 @@ export function usePosCatalogueSync(onChanged: () => void): void {
   changed.current = onChanged;
 
   useEffect(() => {
-    if (!isPosAdmin || !user) return;
+    if (remoteCatalogue || !isPosAdmin || !user) return;
 
     try {
       if (window.sessionStorage.getItem(SESSION_KEY) === user.uid) return;

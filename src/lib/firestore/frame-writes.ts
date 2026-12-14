@@ -9,6 +9,7 @@ import { deleteDoc, doc, serverTimestamp, setDoc, updateDoc } from 'firebase/fir
 
 import { db } from '@/lib/firebase';
 import { FRAMES_COLLECTION, type FrameDoc, frameSlug } from '@/lib/product';
+import { remoteCatalogue } from '@/lib/env';
 import { deleteFrameMedia } from '@/lib/media/upload';
 import { announceNewFrames } from '@/lib/push';
 
@@ -35,6 +36,7 @@ export async function saveFrame(
 
   await setDoc(doc(db, FRAMES_COLLECTION, id), {
     ...input,
+    ...(input.posProductId && { source: 'POS' }),
     // Sort key for "newest". A client clock is acceptable here — the ordering of
     // two frames uploaded seconds apart does not matter, and using
     // `serverTimestamp()` would mean the field is null until the write lands,
@@ -52,7 +54,17 @@ export async function saveFrame(
 }
 
 /** Shows or hides a frame without deleting it or its media. */
-export async function setFramePublished(id: string, published: boolean): Promise<void> {
+export async function setFramePublished(frame: FrameDoc, published: boolean): Promise<void> {
+  const { id } = frame;
+  if (remoteCatalogue && frame.posProductId) {
+    // A POS-only frame may have no storefront document yet. Save a visibility
+    // preference against the same stable ID without touching photos or stock.
+    await setDoc(doc(db, FRAMES_COLLECTION, id), {
+      frameCode: frame.frameCode, brand: frame.brand, createdAtMs: frame.createdAtMs,
+      source: 'POS', posProductId: frame.posProductId, published, updatedAt: serverTimestamp(),
+    }, { merge: true });
+    return;
+  }
   await updateDoc(doc(db, FRAMES_COLLECTION, id), {
     published,
     updatedAt: serverTimestamp(),

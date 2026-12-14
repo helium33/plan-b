@@ -1,4 +1,5 @@
 import { deliver } from '../server/order-alert.mjs';
+import { handleCatalogue } from '../server/pos-catalogue.mjs';
 import { handleCredit } from '../server/pos-credit.mjs';
 import { json } from '../server/push-api.mts';
 import key from '../server/push-key.mts';
@@ -25,6 +26,7 @@ export default {
   async fetch(request, env) {
     const { pathname, origin } = new URL(request.url);
     if (!pathname.startsWith('/api/')) return env.ASSETS.fetch(request);
+    if (pathname === '/api/pos-catalogue') return handleCatalogue(request, projectId, env);
     const alert = pathname === '/api/order-alert';
     const credit = pathname === '/api/pos-credit';
     const handler = routes.get(request.method + ' ' + pathname);

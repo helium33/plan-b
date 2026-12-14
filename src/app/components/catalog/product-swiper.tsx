@@ -37,6 +37,7 @@ import { FavouriteButton } from '@/app/components/catalog/frame-chrome';
 import { FrameImage } from '@/app/components/catalog/frame-image';
 import { ImageZoom, type ZoomSubject } from '@/app/components/catalog/image-zoom';
 import { cn } from '@/app/components/ui/utils';
+import { formatKyat } from '@/lib/format';
 import { ROUTES } from '@/app/config/navigation';
 import { useAuth } from '@/app/hooks/use-auth';
 import { useOrderStore } from '@/app/stores/order-store';
@@ -67,8 +68,9 @@ function Slide({ frame, index, total, isNew, near, onAdd, onZoom }: SlideProps) 
   const { t } = useTranslation();
   const { isSignedIn } = useAuth();
 
-  const variants = orderableVariants(frame);
-  const [shownC, setShownC] = useState<string | null>(variants[0]?.cNumber ?? null);
+  const available = orderableVariants(frame);
+  const variants = frame.fromPos ? frame.variants : available;
+  const [shownC, setShownC] = useState<string | null>(available[0]?.cNumber ?? variants[0]?.cNumber ?? null);
   const shown = variants.find((v) => v.cNumber === shownC) ?? variants[0] ?? null;
 
   // Narrow subscription: a stepper tap in the order sheet must not re-render
@@ -79,7 +81,7 @@ function Slide({ frame, index, total, isNew, near, onAdd, onZoom }: SlideProps) 
   });
 
   const name = frameDisplayName(frame);
-  const image = shown?.images[0] ?? primaryImage(frame);
+  const image = shown?.images[0] ?? (frame.fromPos ? null : primaryImage(frame));
   const photos = shown?.images.length ? shown.images : image ? [image] : [];
   const extra = variants.length - MAX_SWATCHES;
   const alt = shown ? `${name} — ${shown.cNumber} ${shown.colorName}` : name;
@@ -92,7 +94,21 @@ function Slide({ frame, index, total, isNew, near, onAdd, onZoom }: SlideProps) 
     >
       {/* ── The one image, edge to edge; a tap opens it full screen ───────── */}
       <div className="relative min-h-0 flex-1">
-        {near && photos.length > 0 ? (
+        {near && !photos.length && frame.fromPos ? (
+          <div className="flex h-full flex-col items-center justify-center gap-4 bg-gradient-to-b from-white to-slate-50 px-5 py-10 text-center text-slate-800">
+            <div className="text-xs font-semibold uppercase tracking-[0.22em] text-slate-500">{frame.brand || 'Plan B Vision'}</div>
+            <p className="max-w-full break-words text-3xl font-bold tracking-tight sm:text-5xl">{frame.frameCode}</p>
+            <div className="flex max-h-[48%] max-w-md flex-wrap justify-center gap-2 overflow-y-auto">
+              {variants.map(v => <button type="button" key={v.cNumber} onClick={() => setShownC(v.cNumber)}
+                aria-pressed={v.cNumber === shown?.cNumber}
+                className={cn('flex min-h-11 items-center gap-2 rounded-xl border bg-white px-3 text-sm',
+                  v.cNumber === shown?.cNumber && 'border-primary ring-1 ring-primary')}>
+                <span className="size-4 rounded-full border" style={{ backgroundColor: v.swatch }} />
+                <b>{v.cNumber}</b><span className="text-slate-600">× {v.onHand ?? '—'}</span>
+              </button>)}
+            </div>
+          </div>
+        ) : near && photos.length > 0 ? (
           <button
             type="button"
             onClick={() =>
@@ -160,13 +176,18 @@ function Slide({ frame, index, total, isNew, near, onAdd, onZoom }: SlideProps) 
             ) : null}
           </div>
 
-          {variants.length > 1 ? (
+          {frame.fromPos && <div className="mt-1 flex flex-wrap items-center justify-between gap-x-2 text-sm leading-6">
+            <b className="text-primary">{frame.wholesalePrice ? formatKyat(frame.wholesalePrice) : 'ဈေးနှုန်း မသတ်မှတ်ရသေးပါ'}</b>
+            <span className="font-medium tabular-nums">Stock · {shown?.onHand ?? '—'}</span>
+          </div>}
+
+          {variants.length > 1 && (!frame.fromPos || photos.length > 0) ? (
             <div
               role="radiogroup"
               aria-label={t('swiper.colours')}
               className="mt-1.5 flex items-center gap-1.5 overflow-x-auto pb-0.5"
             >
-              {variants.slice(0, MAX_SWATCHES).map((variant) => {
+              {(frame.fromPos ? variants : variants.slice(0, MAX_SWATCHES)).map((variant) => {
                 const active = variant.cNumber === shown?.cNumber;
                 return (
                   <button
@@ -189,7 +210,7 @@ function Slide({ frame, index, total, isNew, near, onAdd, onZoom }: SlideProps) 
                   </button>
                 );
               })}
-              {extra > 0 ? (
+              {!frame.fromPos && extra > 0 ? (
                 <span className="shrink-0 px-1 text-[0.75rem] font-semibold text-muted-foreground">
                   +{extra}
                 </span>
@@ -203,11 +224,12 @@ function Slide({ frame, index, total, isNew, near, onAdd, onZoom }: SlideProps) 
             // colour, with the whole selection summed up at its foot.
             <button
               type="button"
+              disabled={frame.fromPos && !shown?.inStock}
               onClick={() => onAdd(frame, shown?.cNumber ?? null)}
               className="mt-2 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-primary px-4 text-base font-bold text-primary-foreground shadow-md transition-all hover:opacity-90 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
             >
               <ShoppingCart className="h-5 w-5 shrink-0" strokeWidth={2.2} aria-hidden="true" />
-              <span className="truncate font-myanmar">{t('swiper.addToCart')}</span>
+              <span className="truncate font-myanmar">{frame.fromPos && !shown?.inStock ? 'လောလောဆယ် မှာယူ၍ မရသေးပါ' : t('swiper.addToCart')}</span>
               {pieces > 0 ? (
                 <span className="shrink-0 rounded-full bg-white/20 px-2.5 py-0.5 text-sm tabular-nums">
                   <span className="font-myanmar">{t('catalog.pieces', { count: pieces })}</span>

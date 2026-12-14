@@ -88,3 +88,8 @@ export const env = {
 
   isDev: import.meta.env.DEV,
 } as const;
+
+// Only the Cloudflare production storefront has the separate POS reader.
+export const remoteCatalogue = env.firebase.projectId === 'sneaker-c6766'
+  && import.meta.env.VITE_POS_CREDIT_PATH === '/api/pos-credit'
+  && !env.useSampleCatalogue && !env.useEmulators;
